@@ -1,0 +1,33 @@
+name: Rust — macOS e Linux
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --locked --release --bins
+      - name: Dimensioni eseguibili
+        run: wc -c target/release/server target/release/client
+      - uses: actions/upload-artifact@v4
+        with:
+          name: georuggine-${{ matrix.os }}
+          path: |
+            target/release/server
+            target/release/client
+            scenarios/
+            README.md
