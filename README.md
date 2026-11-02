@@ -2,16 +2,21 @@
 
 Progetto universitario in Rust per simulare e monitorare una flotta di veicoli.
 Server e client sono due eseguibili con interfaccia terminale **Ratatui**.
-La specifica originale è in [documents/Progetto.md](documents/Progetto.md).
+
+### Documentazione di progetto
+- **[Manuale Utente](documents/Manuale_Utente.md)**: installazione, avvio e guida completa alle interfacce TUI di client e server.
+- **[Manuale del Progettista](documents/Manuale_Progettista.md)**: architettura interna, protocollo TCP/JSON, persistenza SQLite, macchina a stati e algoritmo di analisi.
+- **[Test e Benchmark](documents/Test_e_Benchmark.md)**: catalogo dei 17 test automatici, dimensioni dei binari e misure del tempo CPU su macOS e Windows.
+- **[Specifica originale](documents/Progetto.md)** e **[Procedura di dimostrazione](documents/Dimostrazione.md)**.
 
 ## Compilazione
 
 Servono Rust/Cargo **1.88 o successivi**, un compilatore C (per SQLite incorporato)
 e un terminale interattivo di almeno **60 colonne × 18 righe**; consigliato 100 × 30.
-Le piattaforme previste sono macOS e Linux.
+Il progetto è multipiattaforma (verificato su **macOS ARM64** e **Windows x86_64**, con workflow CI anche per **Linux Ubuntu**).
 
-Su macOS installare gli strumenti di compilazione Xcode Command Line Tools;
-su Ubuntu servono i pacchetti `build-essential` e `pkg-config`.
+Su Windows installare *MSVC Build Tools*; su macOS *Xcode Command Line Tools*;
+su Ubuntu i pacchetti `build-essential` e `pkg-config`.
 Installare Rust tramite [rustup](https://rustup.rs/), poi dalla cartella del progetto:
 
 ```sh
@@ -54,11 +59,11 @@ sono hash Argon2id; non vengono registrate nel log.
 
 ## Uso del client
 
-1. Caricare lo scenario con **F2** (oppure **F**), se non specificato all'avvio.
-2. Registrarsi con **F3** (oppure **C**). Username: 3–32 caratteri tra lettere
+1. Caricare lo scenario con **F**, se non specificato all'avvio.
+2. Registrarsi con **C**. Username: 3–32 caratteri tra lettere
    ASCII, numeri, `_`, `-`; password: 8–128 caratteri. Gli username distinguono
    maiuscole e minuscole.
-3. Accedere con **F4** (oppure **A**). Ogni account ammette una connessione attiva.
+3. Accedere con **A**. Ogni account ammette una connessione attiva.
 4. Premere **S** per avviare il percorso. **P** mette in pausa/riprende.
 5. Premere **M** per scrivere al server; **2** apre la conversazione.
 6. **L** effettua il logout; **Q** o **Ctrl+C** chiude il client.
@@ -83,19 +88,16 @@ non vengono ritrasmesse automaticamente.
 | 1 / 2 / 3 / 4 | Flotta / messaggi / analisi / eventi e CPU |
 | Tab | Schermata successiva |
 | ↑ / ↓ | Seleziona utente oppure scorri |
-| PagSu / PagGiù | Scorri dieci righe |
 | M | Messaggio all'utente selezionato e connesso |
 | B | Broadcast agli utenti connessi |
 | G / W / N | Analisi del giorno / settimana / mese corrente |
-| I | Analisi per date personalizzate |
 | V | Alterna coordinate del tragitto e intervalli di movimento/pausa |
 | ? / F1 | Aiuto |
 | Q / Ctrl+C | Arresto del server |
 
 Per un'analisi, selezionare prima l'utente nella flotta. Le statistiche si
 aggiornano su richiesta, così consultare un percorso lungo non introduce un
-ricalcolo continuo. Le date personalizzate includono entrambi i giorni indicati.
-Viene usato il fuso locale del server; la settimana comincia lunedì.
+ricalcolo continuo. Viene usato il fuso locale del server; la settimana comincia lunedì.
 
 Account e posizioni rimangono disponibili dopo il riavvio. I messaggi e gli
 eventi della sessione sono mantenuti in memoria (ultime 300 voci).
@@ -118,7 +120,7 @@ Il separatore decimale è il punto. Il file può contenere al massimo 1 MiB.
 Conviene usare tempi multipli di 30 secondi: eventi più brevi del campionamento
 potrebbero non comparire nello storico.
 
-- `scenarios/milano.csv`: movimento, pausa di quattro minuti e ripartenza.
+- `scenarios/milano.csv`: movimento, pausa di tre minuti e mezzo e ripartenza.
 - `scenarios/roma.csv`: movimento continuo, poi sosta nella posizione finale.
 - `scenarios/fermo.csv`: veicolo sempre fermo.
 
@@ -134,12 +136,3 @@ I test coprono autenticazione, più client TCP, messaggi, persistenza, calcoli
 geografici, stati, timer, file CSV, protocollo e TUI. I test temporali usano un
 orologio virtuale, senza attendere tre minuti reali. Il workflow
 [Rust](.github/workflows/rust.yml) esegue build e verifiche su macOS e Ubuntu.
-
-Se il progetto è su iCloud e Cargo resta in attesa, mantenere scaricati i
-sorgenti e usare una cartella locale per gli artefatti, ad esempio
-`cargo run --target-dir /tmp/georuggine-target --bin server` (stessa opzione
-per il client).
-
-Vedere [la relazione](documents/Relazione.md) per architettura, convenzioni,
-misure e copertura dei requisiti, e [la dimostrazione](documents/Dimostrazione.md)
-per una prova guidata con più terminali.

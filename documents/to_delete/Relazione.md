@@ -1,5 +1,10 @@
 # GeoRuggine — Relazione tecnica
 
+> Per la documentazione dettagliata suddivisa per la consegna, consultare anche:
+> - [Manuale Utente](Manuale_Utente.md)
+> - [Manuale del Progettista](Manuale_Progettista.md)
+> - [Test e Benchmark](Test_e_Benchmark.md)
+
 ## Obiettivo e perimetro
 
 L'applicazione realizza la [traccia originale](Progetto.md) con un server e più
@@ -118,10 +123,9 @@ Non vengono prodotti campioni storici fittizi per recuperare tick saltati.
 
 ## Analisi e convenzioni di calcolo
 
-Sono disponibili giorno corrente, settimana corrente da lunedì, mese corrente
-e intervallo personalizzato di date. Per i periodi correnti la fine è l'istante
-della richiesta; per le date personalizzate entrambi i giorni sono inclusi, ma
-la fine viene limitata al presente. Internamente gli intervalli sono `[inizio, fine)`.
+Sono disponibili giorno corrente, settimana corrente da lunedì e mese corrente
+(comandi `G`, `W`, `N`). Per i periodi correnti la fine è l'istante della
+richiesta. Internamente gli intervalli sono `[inizio, fine)`.
 
 Fra due campioni consecutivi della stessa sessione, con sequenze consecutive e
 distanza temporale non superiore a 90 secondi:
@@ -166,7 +170,7 @@ dopo due minuti: un'esecuzione più breve lascia il file vuoto.
 Il profilo release usa `opt-level = "s"`, LTO thin, una codegen unit e rimozione
 dei simboli. SQLite incorporato aumenta il peso del server, ma semplifica
 l'esecuzione sulle macchine della dimostrazione. Le misure effettive sono
-riportate in [Misure.md](Misure.md), insieme alle condizioni della prova.
+riportate in [Misure.md](Misure.md) e [Test_e_Benchmark.md](Test_e_Benchmark.md).
 
 ## Verifica e tracciabilità
 
@@ -181,14 +185,13 @@ riportate in [Misure.md](Misure.md), insieme alle condizioni della prova.
 | Giorno, settimana e mese | `TimeRange` e comandi G/W/N | Costruzione dei periodi e selezione TUI |
 | Messaggi nelle due direzioni e broadcast | Protocollo e schermate messaggi | Destinatario corretto, esclusione client non autenticati |
 | TUI Ratatui su entrambi | `ui::server`, `ui::client` | Rendering con TestBackend e prova interattiva |
-| Due piattaforme | API e dipendenze portabili | Workflow macOS/Ubuntu; stato delle esecuzioni in Misure.md |
+| Due piattaforme | API e dipendenze portabili | Verificato su macOS ARM64 e Windows x86_64; workflow Ubuntu |
 | Log CPU ogni due minuti | `server::cpu` | Test timer e misura reale in Misure.md |
 | Dimensione eseguibili nella relazione | Build release | Tabella in Misure.md |
 
 I comandi di verifica sono `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`
-e `cargo test --locked`. Il workflow produce anche i binari release per le due
-piattaforme. Le prove dei timer usano il tempo virtuale; le misure di prestazione
-devono invece provenire da un'esecuzione reale release.
+e `cargo test --locked`. Le prove dei timer usano il tempo virtuale; le misure di
+prestazione provengono da esecuzioni reali release.
 
 ## Riferimenti delle librerie
 

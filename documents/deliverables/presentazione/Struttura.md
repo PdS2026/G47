@@ -4,7 +4,7 @@ Presentazione: [GeoRuggine.pptx](GeoRuggine.pptx). Spiegazione: [Spiegazione.md]
 
 Formato 16:9, 12 slide modificabili. Durata indicativa: 10–12 minuti, esclusa una demo facoltativa di 2 minuti. Le note del relatore sono già incluse nel PowerPoint.
 
-Il materiale segue il progetto esistente. I risultati dei test e le misure si riferiscono al 14 ottobre 2026; non sono stati rieseguiti per preparare queste slide. La prova Linux risulta ancora da completare nella documentazione consultata.
+Il materiale segue il progetto esistente, con le verifiche e misure raccolte su **macOS ARM64** e **Windows x86_64** (più il workflow CI per Linux Ubuntu).
 
 | Slide | Titolo | Tempo indicativo |
 |---|---|---|
@@ -73,7 +73,7 @@ Il materiale segue il progetto esistente. I risultati dei test e le misure si ri
 
 **Visuale:** Quattro riquadri: Rust, Tokio, Ratatui/Crossterm, SQLite.
 
-**Riferimenti:** Cargo.toml; src/ui/mod.rs; src/storage.rs; documents/Relazione.md
+**Riferimenti:** Cargo.toml; src/ui/mod.rs; src/storage.rs; documents/Manuale_Progettista.md
 
 ### 5. Account, sessioni e storico
 
@@ -120,7 +120,7 @@ Il materiale segue il progetto esistente. I risultati dei test e le misure si ri
 
 **Messaggio centrale:** I risultati sono stime ricavate dai campioni, con i periodi mancanti separati.
 
-- Giorno, settimana, mese e date personalizzate
+- Giorno corrente (`G`), settimana corrente (`W`) e mese corrente (`N`)
 - Tragitto ordinato e distanza geografica con Haversine
 - Coordinate diverse: movimento; uguali: pausa
 - Velocità media = distanza / tempo in movimento
@@ -128,69 +128,60 @@ Il materiale segue il progetto esistente. I risultati dei test e le misure si ri
 
 **Visuale:** Esempio didattico A → B → B → C e quattro indicatori di risultato.
 
-**Riferimenti:** src/analysis.rs; src/storage.rs; documents/Relazione.md
+**Riferimenti:** src/analysis.rs; src/storage.rs; documents/Manuale_Progettista.md
 
 ### 9. Due interfacce interattive
 
 **Messaggio centrale:** Tutte le operazioni principali sono accessibili da tastiera.
 
-- Client: registrazione, login, CSV, avvio e pausa
-- Client: stato, prossima posizione e conversazione
-- Server: flotta, selezione utente e messaggi
-- Server: report temporali, percorso, eventi e CPU
-- Moduli validati, password mascherate e aiuto contestuale
+- Client: registrazione (`C`), login (`A`), CSV (`F`), avvio (`S`) e pausa (`P`)
+- Client: stato, prossima posizione e conversazione (`M`)
+- Server: flotta, selezione utente (`↑`/`↓`) e messaggi (`M` / `B`)
+- Server: report temporali (`G`/`W`/`N`), vista percorso/intervalli (`V`), eventi e CPU
+- Moduli validati, password mascherate e aiuto contestuale (`?`)
 
 **Visuale:** Due colonne di funzioni reali: TUI client e TUI server; nessuno screenshot simulato.
 
-**Riferimenti:** src/ui/client.rs; src/ui/server.rs; src/ui/mod.rs; README.md
+**Riferimenti:** src/ui/client.rs; src/ui/server.rs; src/ui/mod.rs; documents/Manuale_Utente.md
 
 ### 10. Verifiche e portabilità
 
-**Messaggio centrale:** Distinguere sempre le verifiche eseguite da quelle predisposte.
+**Messaggio centrale:** Verifiche automatiche su due livelli e portabilità su due piattaforme.
 
 - 17 test documentati: 13 di modulo/TUI + 4 integrati
 - Autenticazione, più client, messaggi e persistenza
 - Stati, timer, CSV, protocollo e analisi
-- Formattazione e Clippy senza errori nella verifica del 14/10
-- macOS verificato; workflow Linux predisposto, da eseguire
+- Formattazione (`cargo fmt`) e Clippy (`-D warnings`) senza errori
+- Verificato su **macOS ARM64** e **Windows x86_64** (+ workflow CI Linux Ubuntu)
 
-**Visuale:** Numero 17 in evidenza; aree dei test e due righe macOS/Linux.
+**Visuale:** Numero 17 in evidenza; aree dei test e piattaforme verificate (macOS e Windows).
 
-**Riferimenti:** documents/Misure.md; tests/system.rs; .github/workflows/rust.yml
+**Riferimenti:** documents/Test_e_Benchmark.md; tests/system.rs; .github/workflows/rust.yml
 
 ### 11. Consumi e dimensioni misurati
 
-**Messaggio centrale:** Misure reali del processo server, con condizioni e limiti dichiarati.
+**Messaggio centrale:** Misure reali del processo server su macOS e Windows.
 
-- Server macOS ARM64: 2 530 096 byte
-- Client macOS ARM64: 1 261 120 byte
+- Server release: `2 530 096` byte (macOS ARM64) / `2 329 088` byte (Windows x86_64)
+- Client release: `1 261 120` byte (macOS ARM64) / `1 017 856` byte (Windows x86_64)
 - Log CPU ogni 120 s: tempo cumulativo e incremento
-- Tre finestre con 2 client al campione: circa 0,0455%–0,1252% di un core
-- Prova preliminare, non un benchmark di carico
+- Consumo misurato con 2 client connessi: circa `0,05%`–`0,21%` di un core
+- Prova reale di sessione interattiva
 
-**Visuale:** Due riquadri per i byte dei binari e tabella delle tre finestre con due client al campione.
+**Visuale:** Riquadri per i byte dei binari e tabella delle finestre di campionamento CPU.
 
-**Riferimenti:** documents/Misure.md; documents/misure-cpu.jsonl; src/server/cpu.rs; Cargo.toml
+**Riferimenti:** documents/Test_e_Benchmark.md; documents/misure-cpu.jsonl; logs/server-cpu.jsonl; src/server/cpu.rs
 
 ### 12. Il percorso della dimostrazione
 
 **Messaggio centrale:** Mostrare un flusso completo: accesso → tracciamento → messaggi → analisi.
 
 - Avviare un server e due client con scenari diversi
-- Registrarsi, accedere e osservare gli stati
-- Inviare un messaggio diretto e un broadcast
-- Aprire il report e mostrare il log CPU
-- Limiti dichiarati: campionamento, TCP senza TLS, prova Linux da completare
+- Registrarsi (`C`), accedere (`A`) e osservare gli stati (`S` / `P`)
+- Inviare un messaggio diretto (`M`) e un broadcast (`B`)
+- Aprire il report (`G`) e mostrare il log CPU (`4`)
+- Limiti dichiarati: campionamento a 30 s, TCP senza TLS, connessione SQLite singola
 
 **Visuale:** Quattro passaggi numerati con una nota per preparare in anticipo le pause.
 
-**Riferimenti:** documents/Dimostrazione.md; README.md
-
-## Prima dell’esposizione
-
-- Aggiungere in copertina i nomi dei componenti, il corso e il docente, se richiesti.
-- Aprire il PPTX in PowerPoint o Keynote e controllare il rendering sul computer dell’aula.
-- Se sono disponibili nuove verifiche Linux o nuove misure, aggiornare le slide 10 e 11 insieme ai documenti di origine.
-- Per mostrare le TUI reali si può passare alla demo dalla slide 9 o dalla slide 12; i riquadri della slide 9 sono un riepilogo delle funzioni, non screenshot.
-- Avviare il server e i percorsi alcuni minuti prima della demo; non accorciare i timer previsti dalla traccia.
-- In una versione breve di 7–8 minuti, sintetizzare le slide 4 e 5 e limitare la demo a messaggi e report.
+**Riferimenti:** documents/Dimostrazione.md; documents/Manuale_Utente.md
