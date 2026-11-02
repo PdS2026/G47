@@ -20,7 +20,7 @@ async fn run() -> Result<()> {
             }
             "--help" | "-h" => {
                 println!(
-                    "GeoRuggine client\n\nUso: client [--server HOST:PORTA] [--scenario FILE.csv]\n\nDefault: 127.0.0.1:7878. Il file può essere caricato anche dalla TUI (F2).\nF3: registra, F4: login, ?: aiuto, Q: uscita. Richiede terminale interattivo."
+                    "GeoRuggine client\n\nUso: client [--server HOST:PORTA] [--scenario FILE.csv]\n\nDefault: 127.0.0.1:7878. Il file può essere caricato anche dalla TUI (F).\nC: registra, A: login, ?: aiuto, Q: uscita. Richiede terminale interattivo."
                 );
                 return Ok(());
             }

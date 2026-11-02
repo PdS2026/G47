@@ -50,7 +50,6 @@ impl Store {
             PRAGMA user_version = 1;
         ",
         )?;
-        // No network sessions survive a process restart.
         connection.execute(
             "UPDATE sessions SET ended_at = ?1 WHERE ended_at IS NULL",
             [Utc::now().timestamp_millis()],
@@ -79,7 +78,7 @@ impl Store {
             Argon2::default()
                 .hash_password(password.as_bytes(), &salt)
                 .map(|hash| hash.to_string())
-                .map_err(|_| "Impossibile proteggere la password")
+                .map_err(|_| "Impossibile criptare la password")
         })
         .await??;
         self.run(move |db| {
@@ -192,7 +191,6 @@ impl Store {
     pub async fn report(&self, user_id: i64, range: TimeRange) -> Result<Report> {
         let samples = self
             .run(move |db| {
-                // Adjacent samples allow clipping segments at both period boundaries.
                 let mut query = db.prepare(
                     "SELECT session_id, sequence, at, latitude, longitude FROM positions
                 WHERE user_id = ?1 AND at >= ?2 AND at <= ?3 ORDER BY at, id",
@@ -220,7 +218,6 @@ impl Store {
                     },
                 )?;
                 let samples = rows.collect::<std::result::Result<Vec<_>, _>>()?;
-                // Release the SQLite statements before calculating the result.
                 drop(query);
                 Ok(samples)
             })

@@ -227,7 +227,6 @@ impl Form {
             } else {
                 field.value.clone()
             };
-            // Show the end of long input, where insertions happen.
             let visible: String = value
                 .chars()
                 .rev()
@@ -295,7 +294,6 @@ pub fn duration(seconds: f64) -> String {
     )
 }
 
-/// Render wrapped history and retain access to long messages as well as older lines.
 pub fn history(
     frame: &mut Frame,
     area: Rect,

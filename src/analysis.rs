@@ -28,7 +28,6 @@ impl TimeRange {
         Self::new(local_midnight(start)?, now.with_timezone(&Utc))
     }
 
-    /// Both user-entered calendar dates are inclusive; internal ranges are [start, end).
     pub fn dates(start: &str, end: &str) -> Result<Self, String> {
         let start = NaiveDate::parse_from_str(start, "%Y-%m-%d")
             .map_err(|_| "Data iniziale: usare AAAA-MM-GG")?;

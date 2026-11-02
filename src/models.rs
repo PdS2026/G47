@@ -38,7 +38,6 @@ impl Coordinates {
         Ok(())
     }
 
-    /// Great-circle distance on a sphere, adequate for simulated routes.
     pub fn distance_m(self, other: Self) -> f64 {
         let lat_delta = (other.latitude - self.latitude).to_radians();
         let lon_delta = (other.longitude - self.longitude).to_radians();

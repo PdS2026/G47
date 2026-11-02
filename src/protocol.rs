@@ -69,8 +69,6 @@ pub enum ServerMessage {
     },
 }
 
-/// The partial frame belongs to the reader, so cancelling `receive` in select!
-/// does not lose bytes already consumed from the socket.
 pub struct JsonReader<R> {
     reader: BufReader<R>,
     partial: Vec<u8>,

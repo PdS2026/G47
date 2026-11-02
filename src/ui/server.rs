@@ -20,14 +20,10 @@ use ratatui::{
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 
-const HELP: &str = "SERVER GEORUGGINE\n\n1 Flotta   2 Messaggi   3 Analisi   4 Eventi\nTab: schermata successiva\nFreccia su/giù: seleziona utente o scorri\nM: messaggio all'utente selezionato\nB: broadcast agli utenti connessi\n\nAnalisi dell'utente selezionato nella flotta:\nG: giorno corrente   W: settimana corrente\nN: mese corrente     I: date personalizzate\nV: alterna percorso e dettaglio degli intervalli\nPagSu/PagGiù: scorri dieci righe\n\nLe date seguono il fuso orario del server.\nLe statistiche sono stime dai campioni ogni 30 s.\nCPU: una misura su file ogni 120 secondi.\n\nQ o Ctrl+C: arresta server e chiude le sessioni";
+const HELP: &str = "SERVER GEORUGGINE\n\n1 Flotta   2 Messaggi   3 Analisi   4 Eventi\nTab: schermata successiva\nFreccia su/giù: seleziona utente o scorri\nM: messaggio all'utente selezionato\nB: broadcast agli utenti connessi\n\nAnalisi dell'utente selezionato nella flotta:\nG: giorno corrente   W: settimana corrente\nN: mese corrente\nV: alterna percorso e dettaglio degli intervalli\n\nLe date seguono il fuso orario del server.\nLe statistiche sono stime dai campioni ogni 30 s.\nCPU: una misura su file ogni 120 secondi.\n\nQ o Ctrl+C: arresta server e chiude le sessioni";
 
-enum DialogKind {
-    Message(Option<i64>),
-    Range,
-}
 struct Dialog {
-    kind: DialogKind,
+    user_id: Option<i64>,
     form: Form,
 }
 type ReportReceiver = oneshot::Receiver<std::result::Result<Arc<Report>, String>>;
@@ -112,20 +108,15 @@ fn handle_key(
             FormResult::Cancel => {}
             FormResult::Continue => view.dialog = Some(dialog),
             FormResult::Submit => {
-                let result = match dialog.kind {
-                    DialogKind::Message(user_id) => {
-                        let text = dialog.form.fields[0].value.trim().to_string();
-                        validate_message(&text).and_then(|_| {
-                            commands
-                                .try_send(ServerCommand::Send { user_id, text })
-                                .map_err(|_| "Server occupato: riprovare".to_string())
+                let text = dialog.form.fields[0].value.trim().to_string();
+                let result = validate_message(&text).and_then(|_| {
+                    commands
+                        .try_send(ServerCommand::Send {
+                            user_id: dialog.user_id,
+                            text,
                         })
-                    }
-                    DialogKind::Range => {
-                        TimeRange::dates(&dialog.form.fields[0].value, &dialog.form.fields[1].value)
-                            .and_then(|range| analyze(view, snapshot, commands, range))
-                    }
-                };
+                        .map_err(|_| "Server occupato: riprovare".to_string())
+                });
                 if let Err(error) = result {
                     dialog.form.error = error;
                     view.dialog = Some(dialog);
@@ -151,23 +142,13 @@ fn handle_key(
             view.tab = c as usize - '1' as usize;
             view.scroll = 0;
         }
-        KeyCode::Up | KeyCode::PageUp => navigate(
-            view,
-            snapshot,
-            false,
-            if key.code == KeyCode::PageUp { 10 } else { 1 },
-        ),
-        KeyCode::Down | KeyCode::PageDown => navigate(
-            view,
-            snapshot,
-            true,
-            if key.code == KeyCode::PageDown { 10 } else { 1 },
-        ),
+        KeyCode::Up => navigate(view, snapshot, false),
+        KeyCode::Down => navigate(view, snapshot, true),
         KeyCode::Char('m') => {
             if let Some(user) = view.users.selected().and_then(|i| snapshot.users.get(i)) {
                 if user.connected {
                     view.dialog = Some(Dialog {
-                        kind: DialogKind::Message(Some(user.id)),
+                        user_id: Some(user.id),
                         form: Form::new(
                             format!("Messaggio a {}", user.username),
                             vec![Field::new("Testo", "", 1000)],
@@ -182,7 +163,7 @@ fn handle_key(
         }
         KeyCode::Char('b') => {
             view.dialog = Some(Dialog {
-                kind: DialogKind::Message(None),
+                user_id: None,
                 form: Form::new(
                     "Broadcast a tutti gli utenti connessi",
                     vec![Field::new("Testo", "", 1000)],
@@ -200,19 +181,6 @@ fn handle_key(
             {
                 view.notice = error;
             }
-        }
-        KeyCode::Char('i') => {
-            let date = Local::now().format("%Y-%m-%d").to_string();
-            view.dialog = Some(Dialog {
-                kind: DialogKind::Range,
-                form: Form::new(
-                    "Intervallo (date incluse, fuso del server)",
-                    vec![
-                        Field::new("Dal giorno AAAA-MM-GG", date.clone(), 10),
-                        Field::new("Al giorno AAAA-MM-GG", date, 10),
-                    ],
-                ),
-            });
         }
         KeyCode::Char('v') if view.tab == 2 => {
             view.show_segments = !view.show_segments;
@@ -253,7 +221,7 @@ fn analyze(
     Ok(())
 }
 
-fn navigate(view: &mut View, snapshot: &ServerSnapshot, down: bool, amount: usize) {
+fn navigate(view: &mut View, snapshot: &ServerSnapshot, down: bool) {
     let table = match view.tab {
         0 => Some((&mut view.users, snapshot.users.len())),
         2 => view.report.as_ref().map(|report| {
@@ -272,15 +240,15 @@ fn navigate(view: &mut View, snapshot: &ServerSnapshot, down: bool, amount: usiz
         if len > 0 {
             let selected = state.selected().unwrap_or(0);
             state.select(Some(if down {
-                selected.saturating_add(amount).min(len - 1)
+                selected.saturating_add(1).min(len - 1)
             } else {
-                selected.saturating_sub(amount)
+                selected.saturating_sub(1)
             }));
         }
     } else if down {
-        view.scroll = view.scroll.saturating_sub(amount);
+        view.scroll = view.scroll.saturating_sub(1);
     } else {
-        view.scroll = view.scroll.saturating_add(amount).min(30_000);
+        view.scroll = view.scroll.saturating_add(1).min(30_000);
     }
 }
 
@@ -355,7 +323,7 @@ fn draw(frame: &mut Frame, snapshot: &ServerSnapshot, view: &mut View, address: 
             if snapshot.users.is_empty() {
                 let area = block("").inner(areas[2]);
                 frame.render_widget(
-                    Paragraph::new("\nNessun account. Aprire un client e registrarsi (F3)."),
+                    Paragraph::new("\nNessun account. Aprire un client e registrarsi (C)."),
                     area,
                 );
             }
@@ -387,8 +355,16 @@ fn draw(frame: &mut Frame, snapshot: &ServerSnapshot, view: &mut View, address: 
             );
         }
     }
-    frame.render_widget(Paragraph::new(vec![Line::raw(view.notice.clone()), Line::raw("Tab: schermata | M: diretto | B: broadcast | G/W/N/I: analisi | ?: aiuto | Q: esci")])
-        .wrap(Wrap { trim: false }), areas[3]);
+    frame.render_widget(
+        Paragraph::new(vec![
+            Line::raw(view.notice.clone()),
+            Line::raw(
+                "Tab: schermata | M: diretto | B: broadcast | G/W/N: analisi | ?: aiuto | Q: esci",
+            ),
+        ])
+        .wrap(Wrap { trim: false }),
+        areas[3],
+    );
     if view.show_help {
         help(frame, HELP);
     }
@@ -399,8 +375,14 @@ fn draw(frame: &mut Frame, snapshot: &ServerSnapshot, view: &mut View, address: 
 
 fn draw_report(frame: &mut Frame, area: ratatui::layout::Rect, view: &mut View) {
     let Some(report) = &view.report else {
-        frame.render_widget(Paragraph::new("Selezionare un utente nella flotta, poi:\n\nG: giorno corrente\nW: settimana corrente (da lunedì)\nN: mese corrente\nI: intervallo di date personalizzato\n\nLe analisi si aggiornano su richiesta.")
-            .block(block("Analisi del movimento")).wrap(Wrap { trim: false }), area);
+        frame.render_widget(
+            Paragraph::new(
+                "Selezionare un utente nella flotta, poi:\n\nG: giorno corrente\nW: settimana corrente (da lunedì)\nN: mese corrente\n\nLe analisi si aggiornano su richiesta.",
+            )
+            .block(block("Analisi del movimento"))
+            .wrap(Wrap { trim: false }),
+            area,
+        );
         return;
     };
     let parts = Layout::vertical([Constraint::Length(7), Constraint::Min(3)]).split(area);
@@ -429,7 +411,7 @@ fn draw_report(frame: &mut Frame, area: ratatui::layout::Rect, view: &mut View) 
     );
     frame.render_widget(
         Paragraph::new(summary)
-            .block(block("Statistiche — G/W/N/I aggiorna periodo"))
+            .block(block("Statistiche — G/W/N aggiorna periodo"))
             .wrap(Wrap { trim: false }),
         parts[0],
     );
