@@ -8,6 +8,11 @@ pub struct TimeRange {
 }
 
 impl TimeRange {
+    /// Costruisce un nuovo intervallo temporale `[start, end]` verificando che l'inizio preceda la fine.
+    ///
+    /// # Ritorna
+    /// - `Ok(TimeRange)` se `start < end`.
+    /// - `Err(String)` se l'istante iniziale è uguale o successivo a quello finale.
     pub fn new(start: DateTime<Utc>, end: DateTime<Utc>) -> Result<Self, String> {
         if start >= end {
             return Err("L'inizio deve precedere la fine dell'intervallo".into());
@@ -15,6 +20,12 @@ impl TimeRange {
         Ok(Self { start, end })
     }
 
+    /// Calcola l'intervallo temporale del periodo corrente (`Day`, `Week` da lunedì o `Month`)
+    /// partendo dalla mezzanotte nel fuso locale del server fino all'istante attuale.
+    ///
+    /// # Ritorna
+    /// - `Ok(TimeRange)` con gli estremi convertiti in UTC.
+    /// - `Err(String)` se la data o la mezzanotte locale non sono rappresentabili.
     pub fn current(period: Period) -> Result<Self, String> {
         let now = Local::now();
         let today = now.date_naive();
@@ -28,6 +39,12 @@ impl TimeRange {
         Self::new(local_midnight(start)?, now.with_timezone(&Utc))
     }
 
+    /// Costruisce un intervallo temporale a partire da due date nel formato `AAAA-MM-GG` (incluse),
+    /// limitando l'estremo finale all'istante attuale.
+    ///
+    /// # Ritorna
+    /// - `Ok(TimeRange)` se le date sono valide e l'inizio precede la fine.
+    /// - `Err(String)` se il formato data non è valido o l'intervallo risulta vuoto/invertito.
     pub fn dates(start: &str, end: &str) -> Result<Self, String> {
         let start = NaiveDate::parse_from_str(start, "%Y-%m-%d")
             .map_err(|_| "Data iniziale: usare AAAA-MM-GG")?;
@@ -43,6 +60,11 @@ impl TimeRange {
     }
 }
 
+/// Converte la mezzanotte (`00:00:00`) di una data locale del server nel corrispondente istante UTC.
+///
+/// # Ritorna
+/// - `Ok(DateTime<Utc>)` con l'istante UTC corrispondente alla mezzanotte locale.
+/// - `Err(String)` se l'orario locale non è valido o non è rappresentabile (es. transizione ora legale).
 fn local_midnight(date: NaiveDate) -> Result<DateTime<Utc>, String> {
     Local
         .from_local_datetime(&date.and_hms_opt(0, 0, 0).ok_or("Ora non valida")?)
@@ -80,6 +102,11 @@ pub struct Report {
 }
 
 impl Report {
+    /// Elabora i campioni di posizione nell'intervallo `range` analizzando coppie consecutive della stessa sessione,
+    /// ritagliando i segmenti ai bordi dell'intervallo e calcolando distanza, tempo in movimento, pause e tempo senza dati.
+    ///
+    /// # Ritorna
+    /// - `Report`: il riepilogo completo con statistiche aggregate, campioni filtrati e segmenti calcolati.
     pub fn calculate(samples: Vec<PositionSample>, range: TimeRange) -> Self {
         let mut report = Self {
             range,
@@ -136,6 +163,11 @@ impl Report {
         report
     }
 
+    /// Calcola la velocità media in km/h considerando esclusivamente il tempo trascorso in movimento.
+    ///
+    /// # Ritorna
+    /// - `Some(f64)` con la velocità media in km/h se `movement_seconds > 0.0`.
+    /// - `None` se il veicolo non si è mai mosso nell'intervallo analizzato.
     pub fn average_kmh(&self) -> Option<f64> {
         (self.movement_seconds > 0.0).then(|| self.distance_m / self.movement_seconds * 3.6)
     }

@@ -18,6 +18,13 @@ use std::{
 pub struct Store(Arc<Mutex<Connection>>);
 
 impl Store {
+    /// Apre o crea il database SQLite al percorso indicato, attiva la modalità WAL e i vincoli
+    /// di chiave esterna, inizializza le tabelle (`users`, `sessions`, `positions`) e chiude
+    /// eventuali sessioni rimaste aperte da esecuzioni precedenti.
+    ///
+    /// # Ritorna
+    /// - `Ok(Store)` con la connessione protetta da `Arc<Mutex<Connection>>`.
+    /// - `Err(Box<dyn Error + Send + Sync>)` se l'apertura o l'inizializzazione del database fallisce.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let connection = Connection::open(path)?;
         connection.busy_timeout(std::time::Duration::from_secs(5))?;
@@ -57,6 +64,12 @@ impl Store {
         Ok(Self(Arc::new(Mutex::new(connection))))
     }
 
+    /// Esegue un'operazione sincrona sulla connessione SQLite all'interno di un thread
+    /// bloccante (`tokio::task::spawn_blocking`) per non bloccare i worker asincroni di Tokio.
+    ///
+    /// # Ritorna
+    /// - `Ok(T)` con il valore restituito dalla chiusura `operation`.
+    /// - `Err(Box<dyn Error + Send + Sync>)` se il mutex è avvelenato, il task fallisce o la query restituisce errore.
     pub async fn run<T, F>(&self, operation: F) -> Result<T>
     where
         T: Send + 'static,
@@ -70,6 +83,12 @@ impl Store {
         .await?
     }
 
+    /// Valida username e password, calcola l'hash Argon2id con salt casuale (`OsRng`)
+    /// e inserisce il nuovo utente nella tabella `users`.
+    ///
+    /// # Ritorna
+    /// - `Ok(i64)` con l'`id` univoco dell'utente appena registrato.
+    /// - `Err(Box<dyn Error + Send + Sync>)` se i dati non sono validi, lo username esiste già o il database fallisce.
     pub async fn register(&self, username: String, password: String) -> Result<i64> {
         validate_username(&username)?;
         validate_password(&password)?;
@@ -98,6 +117,12 @@ impl Store {
         .await
     }
 
+    /// Verifica le credenziali di accesso confrontando la password fornita con l'hash Argon2id
+    /// salvato nel database per lo `username` indicato.
+    ///
+    /// # Ritorna
+    /// - `Ok(i64)` con l'`id` dell'utente autenticato.
+    /// - `Err(Box<dyn Error + Send + Sync>)` se l'utente non esiste, la password è errata o il formato è invalido.
     pub async fn authenticate(&self, username: String, password: String) -> Result<i64> {
         validate_username(&username)?;
         validate_password(&password)?;
@@ -124,6 +149,12 @@ impl Store {
         .map_err(Into::into)
     }
 
+    /// Carica l'elenco completo degli utenti registrati ordinati per username,
+    /// associando a ciascuno l'ultima posizione nota registrata in `positions`.
+    ///
+    /// # Ritorna
+    /// - `Ok(Vec<UserView>)` con gli utenti inizialmente impostati come `Disconnected`.
+    /// - `Err(Box<dyn Error + Send + Sync>)` in caso di errore SQLite.
     pub async fn users(&self) -> Result<Vec<UserView>> {
         self.run(|db| {
             let mut query = db.prepare(
@@ -156,6 +187,11 @@ impl Store {
         .await
     }
 
+    /// Apre una nuova sessione nel database per l'utente `user_id` registrando il timestamp di inizio.
+    ///
+    /// # Ritorna
+    /// - `Ok(i64)` con l'`id` della sessione creata nella tabella `sessions`.
+    /// - `Err(Box<dyn Error + Send + Sync>)` se l'inserimento nel database fallisce.
     pub async fn start_session(&self, user_id: i64) -> Result<i64> {
         self.run(move |db| {
             db.execute(
@@ -167,6 +203,11 @@ impl Store {
         .await
     }
 
+    /// Chiude la sessione `session_id` impostando il timestamp di fine (`ended_at`) all'istante corrente.
+    ///
+    /// # Ritorna
+    /// - `Ok(())` se l'aggiornamento è andato a buon fine.
+    /// - `Err(Box<dyn Error + Send + Sync>)` in caso di errore SQLite.
     pub async fn end_session(&self, session_id: i64) -> Result<()> {
         self.run(move |db| {
             db.execute(
@@ -178,6 +219,11 @@ impl Store {
         .await
     }
 
+    /// Valida e salva un campione di posizione nella tabella `positions` associandolo all'utente e alla sessione.
+    ///
+    /// # Ritorna
+    /// - `Ok(())` se il campione è stato memorizzato nel database.
+    /// - `Err(Box<dyn Error + Send + Sync>)` se le coordinate o la sequenza non sono valide o se il vincolo UNIQUE viene violato.
     pub async fn save_position(&self, user_id: i64, sample: PositionSample) -> Result<()> {
         sample.position.validate()?;
         let sequence = i64::try_from(sample.sequence).map_err(|_| "Sequenza fuori intervallo")?;
@@ -188,6 +234,12 @@ impl Store {
         }).await
     }
 
+    /// Estrae dal database i campioni dell'utente `user_id` nell'intervallo `range` (con margine di `DISCONNECT_AFTER` = 90 s ai bordi),
+    /// rilascia il lock sul database e calcola il report statistico in un thread dedicato (`spawn_blocking`).
+    ///
+    /// # Ritorna
+    /// - `Ok(Report)` con le statistiche di movimento, i campioni e i segmenti calcolati.
+    /// - `Err(Box<dyn Error + Send + Sync>)` se la query SQLite o il task di calcolo falliscono.
     pub async fn report(&self, user_id: i64, range: TimeRange) -> Result<Report> {
         let samples = self
             .run(move |db| {
