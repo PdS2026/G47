@@ -16,6 +16,11 @@ pub struct Scenario {
 }
 
 impl Scenario {
+    /// Legge un file CSV da disco (massimo `MAX_SCENARIO_BYTES` = 1 MiB) e ne esegue il parsing.
+    ///
+    /// # Ritorna
+    /// - `Ok(Scenario)` se il file esiste, rispetta il limite di 1 MiB e contiene uno scenario valido.
+    /// - `Err(Box<dyn Error + Send + Sync>)` se il file non è leggibile, supera 1 MiB o ha formato errato.
     pub fn load(path: impl AsRef<Path>) -> crate::Result<Self> {
         let mut text = String::new();
         std::fs::File::open(path)?
@@ -27,6 +32,13 @@ impl Scenario {
         Self::parse(&text).map_err(Into::into)
     }
 
+    /// Analizza il contenuto testuale di un file CSV, verificando l'intestazione
+    /// `secondi,latitudine,longitudine`, la validità delle coordinate e l'ordine strettamente
+    /// crescente dei tempi a partire da `0`.
+    ///
+    /// # Ritorna
+    /// - `Ok(Scenario)` con la lista ordinata di `Waypoint`.
+    /// - `Err(String)` con l'indicazione della riga o del vincolo violato.
     pub fn parse(text: &str) -> Result<Self, String> {
         let mut lines = text.trim_start_matches('\u{feff}').lines();
         if lines.next().map(str::trim) != Some("secondi,latitudine,longitudine") {
@@ -65,6 +77,11 @@ impl Scenario {
         Ok(Self { points })
     }
 
+    /// Determina tramite ricerca binaria (`partition_point`) l'ultima coordinata raggiunta
+    /// dal veicolo al tempo trascorso `elapsed`, mantenendo la posizione precedente tra due righe.
+    ///
+    /// # Ritorna
+    /// - `Coordinates`: la posizione del veicolo all'istante `elapsed`.
     pub fn position_at(&self, elapsed: Duration) -> Coordinates {
         let index = self
             .points
@@ -72,6 +89,10 @@ impl Scenario {
         self.points[index.saturating_sub(1)].position
     }
 
+    /// Restituisce la durata complessiva dello scenario, corrispondente ai secondi dell'ultimo `Waypoint`.
+    ///
+    /// # Ritorna
+    /// - `Duration`: la durata totale del percorso.
     pub fn duration(&self) -> Duration {
         Duration::from_secs(
             self.points
@@ -89,6 +110,10 @@ pub struct Player {
 }
 
 impl Player {
+    /// Crea un nuovo riproduttore per lo `scenario` indicato, inizialmente fermo a 0 secondi (in pausa).
+    ///
+    /// # Ritorna
+    /// - `Player`: l'istanza pronta per essere avviata con `restart()` o `toggle_pause()`.
     pub fn new(scenario: Scenario) -> Self {
         Self {
             scenario,
@@ -97,20 +122,38 @@ impl Player {
         }
     }
 
+    /// Calcola il tempo effettivo di simulazione trascorso al netto delle pause,
+    /// limitato superiormente alla durata massima dello scenario.
+    ///
+    /// # Ritorna
+    /// - `Duration`: il tempo di percorso accumulato fino a questo istante.
     pub fn elapsed(&self) -> Duration {
         (self.accumulated + self.started.map_or(Duration::ZERO, |at| at.elapsed()))
             .min(self.scenario.duration())
     }
 
+    /// Restituisce la coordinata corrente del veicolo in base al tempo di simulazione trascorso (`elapsed()`).
+    ///
+    /// # Ritorna
+    /// - `Coordinates`: la coordinata geografica attuale dello scenario.
     pub fn position(&self) -> Coordinates {
         self.scenario.position_at(self.elapsed())
     }
 
+    /// Riporta lo scenario all'inizio (0 secondi) e avvia immediatamente la riproduzione.
+    ///
+    /// # Ritorna
+    /// - `()` (nessun valore di ritorno).
     pub fn restart(&mut self) {
         self.accumulated = Duration::ZERO;
         self.started = Some(Instant::now());
     }
 
+    /// Alterna lo stato di riproduzione: se è in esecuzione salva il tempo trascorso e mette in pausa;
+    /// se è in pausa riprende il cronometro dal punto in cui si era fermato.
+    ///
+    /// # Ritorna
+    /// - `()` (nessun valore di ritorno).
     pub fn toggle_pause(&mut self) {
         if self.started.is_some() {
             self.accumulated = self.elapsed();
@@ -120,12 +163,20 @@ impl Player {
         }
     }
 
+    /// Mette in pausa la riproduzione dello scenario se è attualmente in esecuzione.
+    ///
+    /// # Ritorna
+    /// - `()` (nessun valore di ritorno).
     pub fn pause(&mut self) {
         if self.started.is_some() {
             self.toggle_pause();
         }
     }
 
+    /// Restituisce una descrizione testuale dello stato corrente della simulazione per la TUI.
+    ///
+    /// # Ritorna
+    /// - `&'static str`: `"Terminato (posizione finale)"`, `"In esecuzione"` oppure `"In pausa / pronto"`.
     pub fn label(&self) -> &'static str {
         if self.elapsed() >= self.scenario.duration() {
             "Terminato (posizione finale)"

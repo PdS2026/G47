@@ -75,6 +75,11 @@ pub struct JsonReader<R> {
 }
 
 impl<R: AsyncRead + Unpin> JsonReader<R> {
+    /// Avvolge uno stream di lettura asincrono in un `BufReader` e inizializza il buffer
+    /// interno per ricomporre i frame NDJSON frammentati in modo cancel-safe.
+    ///
+    /// # Ritorna
+    /// - `JsonReader<R>`: il nuovo lettore pronto a ricevere messaggi JSON.
     pub fn new(reader: R) -> Self {
         Self {
             reader: BufReader::new(reader),
@@ -82,6 +87,14 @@ impl<R: AsyncRead + Unpin> JsonReader<R> {
         }
     }
 
+    /// Legge dallo stream fino al carattere `\n` (massimo `MAX_FRAME_BYTES` = 16 KiB)
+    /// e deserializza il frame JSON ricevuto nel tipo `T`.
+    /// Conserva i byte parziali in `self.partial` se la future viene cancellata da `tokio::select!`.
+    ///
+    /// # Ritorna
+    /// - `Ok(Some(T))` quando un messaggio JSON completo è stato letto e deserializzato.
+    /// - `Ok(None)` se lo stream viene chiuso in modo pulito (EOF) senza byte in sospeso.
+    /// - `Err(io::Error)` se il frame supera i 16 KiB, è troncato a EOF o non è JSON valido.
     pub async fn receive<T: DeserializeOwned>(&mut self) -> io::Result<Option<T>> {
         loop {
             let available = self.reader.fill_buf().await?;
@@ -116,6 +129,12 @@ impl<R: AsyncRead + Unpin> JsonReader<R> {
     }
 }
 
+/// Serializza `value` in formato JSON, aggiunge il delimitatore di riga `\n`
+/// e invia l'intero frame sullo stream di scrittura asincrono `writer`.
+///
+/// # Ritorna
+/// - `Ok(())` se il frame è stato serializzato e scritto interamente sullo stream.
+/// - `Err(io::Error)` se la serializzazione fallisce, il frame supera `MAX_FRAME_BYTES` (16 KiB) o la scrittura I/O fallisce.
 pub async fn send_json<W: AsyncWrite + Unpin, T: Serialize>(
     writer: &mut W,
     value: &T,
