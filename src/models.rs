@@ -49,7 +49,7 @@ impl Coordinates {
         Ok(())
     }
 
-    /// Calcola la distanza sulla sfera terrestre 
+    /// Calcola la distanza sulla sfera terrestre
     /// tra la coordinata corrente (`self`) e un'altra coordinata (`other`) tramite la formula di Haversine.
     ///
     /// # Ritorna
@@ -190,7 +190,7 @@ pub fn validate_username(username: &str) -> Result<(), String> {
 pub fn validate_password(password: &str) -> Result<(), String> {
     if !(8..=128).contains(&password.chars().count()) {
         return Err("Password: da 8 a 128 caratteri".into());
-     }
+    }
     Ok(())
 }
 
