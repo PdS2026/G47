@@ -1,0 +1,416 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{codebg}{RGB}{246,248,250}
+\definecolor{codeframe}{RGB}{208,215,222}
+\definecolor{accent}{RGB}{0,102,153}
+\definecolor{commentgreen}{RGB}{34,139,34}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accent,
+    urlcolor=accent,
+    citecolor=accent,
+    pdftitle={GeoRuggine (G47) - Esempi di Test e Benchmark Adottati},
+    pdfauthor={Gruppo G47 - Politecnico di Torino}
+}
+
+\lstdefinelanguage{Rust}{
+    keywords={pub, struct, enum, impl, fn, let, mut, const, async, await, match, if, else, loop, for, in, while, return, break, continue, use, mod, type, where, Self, self, Some, None, Ok, Err, true, false},
+    sensitive=true,
+    morecomment=[l]{//},
+    morecomment=[s]{/*}{*/},
+    morestring=[b]"
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    breaklines=true,
+    postbreak=\mbox{\textcolor{accent}{$\hookrightarrow$}\space},
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=b,
+    commentstyle=\color{commentgreen}\itshape,
+    keywordstyle=\color{accent}\bfseries,
+    literate=
+        {à}{{\`a}}1
+        {è}{{\`e}}1
+        {é}{{\'e}}1
+        {ì}{{\`i}}1
+        {ò}{{\`o}}1
+        {ù}{{\`u}}1
+        {À}{{\`A}}1
+        {È}{{\`E}}1
+        {×}{{$\times$}}1
+        {→}{{$\rightarrow$}}1
+        {↔}{{$\leftrightarrow$}}1
+        {↑}{{$\uparrow$}}1
+        {↓}{{$\downarrow$}}1
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textbf{GeoRuggine (G47)} --- Test e Benchmark}
+\fancyhead[R]{\small Politecnico di Torino --- Programmazione di Sistema}
+\fancyfoot[C]{\thepage}
+\setlength{\headheight}{14pt}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+% FRONTESPIZIO
+% ---------------------------------------------------------------------------
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    {\scshape\Large Politecnico di Torino\par}
+    \vspace{0.3cm}
+    {\scshape\large Corso di Programmazione di Sistema\par}
+    \vspace{2.5cm}
+    \rule{\linewidth}{0.6mm}\\[0.4cm]
+    {\huge\bfseries GeoRuggine --- Gruppo G47\par}
+    \vspace{0.3cm}
+    {\Large\bfseries Documentazione dei Test e dei Benchmark Adottati\par}
+    \vspace{0.2cm}
+    {\large Strategia di verifica, suite di 17 test automatici (unitari, TUI e d'integrazione),\\misure di dimensione dei binari e benchmark del consumo CPU su macOS e Windows\par}
+    \rule{\linewidth}{0.6mm}\\[2cm]
+
+    \begin{tabular}{rl}
+        \textbf{Progetto:} & Progetto 2.1 --- Sistema di geolocalizzazione per una flotta di veicoli \\
+        \textbf{Gruppo:}   & G47 \\
+        \textbf{Suite di Test:} & 17 test automatici (13 unitari/TUI + 4 d'integrazione TCP/SQLite) \\
+        \textbf{Analisi Statica:} & \texttt{rustfmt --check} e \texttt{clippy --all-targets -- -D warnings} \\
+        \textbf{Ambienti Misurati:} & macOS 14.4 (\texttt{ARM64}) e Windows 11 (\texttt{x86\_64})
+    \end{tabular}
+
+    \vfill
+    {\large Anno Accademico 2025/2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------------------
+% SEZIONE 1
+% ---------------------------------------------------------------------------
+\section{Strategia di Verifica e Architettura dei Test}
+
+La verifica della correttezza funzionale, della robustezza agli errori e delle prestazioni del sistema \textbf{GeoRuggine} è stata progettata seguendo le linee guida ufficiali del linguaggio Rust (\textit{The Rust Programming Language}, cap.\ 11) e si articola su quattro pilastri:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Unit Test e Test di Rendering TUI (\texttt{src/*.rs}, 13 test)}:
+    Collocati in fondo a ciascun file sorgente all'interno di moduli condizionali \texttt{\#[cfg(test)] mod tests}. Questa scelta architetturale consente ai test di accedere anche alle strutture e alle funzioni private del modulo (come la struct \texttt{View} e la funzione \texttt{draw} in \texttt{src/ui/client.rs} e \texttt{src/ui/server.rs}) senza dover indebolire l'incapsulamento esponendole come \texttt{pub}. Inoltre, l'attributo \texttt{\#[cfg(test)]} garantisce che il codice di test venga completamente scartato dal compilatore durante la generazione dei binari \texttt{--release}, non aggiungendo alcun byte agli eseguibili finali.
+
+    \item \textbf{Integration Test End-to-End (\texttt{tests/system.rs}, 4 test)}:
+    Compilati da Cargo come un crate separato che importa la libreria \texttt{georuggine} dall'esterno utilizzando esclusivamente la sua API pubblica (\textit{black-box testing}). Questi test avviano istanze reali di \texttt{RunningServer} e \texttt{RunningClient} su socket TCP di loopback (\texttt{127.0.0.1:0}, con assegnazione automatica di una porta libera da parte del sistema operativo) e database SQLite dedicati.
+
+    \item \textbf{Testing Deterministico dei Timer con Orologio Virtuale (\texttt{tokio::time::pause})}:
+    Poiché il sistema dipende da soglie temporali lunghe (invio ogni \textbf{30 s}, timeout a \textbf{90 s}, log CPU a \textbf{120 s}, passaggio a fermo dopo \textbf{180 s}), attendere il tempo reale renderebbe la suite di test lenta e soggetta a fluttuazioni dello scheduler (\textit{flaky test}). Grazie all'uso sistematico di \texttt{tokio::time::Instant} nel codice applicativo, i test congelano il tempo di Tokio e lo fanno avanzare istantaneamente di secondi o minuti tramite \texttt{tokio::time::advance(...)}, verificando al secondo esatto i casi limite (es.\ 179 s contro 180 s, oppure 89 s contro 90 s) in pochi millisecondi di esecuzione reale.
+
+    \item \textbf{Analisi Statica Rigorosa (\texttt{rustfmt} e \texttt{clippy})}:
+    L'intero codice sorgente, i binari e i test vengono sottoposti al controllo formale di formattazione e al linter \texttt{clippy} con promozione di qualsiasi avvertimento a errore bloccante di compilazione (\texttt{-D warnings}):
+\begin{lstlisting}[language=bash]
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+\end{lstlisting}
+\end{enumerate}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 2
+% ---------------------------------------------------------------------------
+\section{Analisi Dettagliata dei 13 Unit Test e Test TUI (\texttt{src/})}
+
+\subsection{Modulo \texttt{models} (\texttt{src/models.rs})}
+
+\subsubsection*{1. \texttt{models::tests::coordinates\_and\_distance}}
+Verifica la validazione geografica di \texttt{Coordinates::new} e l'accuratezza matematica della formula di Haversine in \texttt{Coordinates::distance\_m}:
+\begin{itemize}[leftmargin=*]
+    \item Accerta che valori non finiti (\texttt{f64::NAN}, \texttt{f64::INFINITY}) o fuori dagli intervalli $[-90, 90]$ e $[-180, 180]$ (es.\ latitudine $91.0^\circ$) vengano respinti con \texttt{Err}.
+    \item Verifica che la distanza lungo l'equatore tra $(0^\circ, 0^\circ)$ e $(0^\circ, 1^\circ)$ sia pari a $111\,195{,}08\text{ m}$ (con tolleranza $< 1\text{ m}$) e che la distanza di un punto da se stesso sia esattamente $0.0\text{ m}$.
+\end{itemize}
+
+\subsubsection*{2. \texttt{models::tests::stop\_requires\_exactly\_three\_minutes\_and\_movement\_resets\_timer}}
+Verifica al secondo esatto la macchina a stati \texttt{MovementTracker} usando \texttt{\#[tokio::test(start\_paused = true)]}:
+\begin{lstlisting}[language=Rust]
+#[tokio::test(start_paused = true)]
+async fn stop_requires_exactly_three_minutes_and_movement_resets_timer() {
+    let a = Coordinates::new(45.0, 9.0).unwrap();
+    let b = Coordinates::new(45.1, 9.0).unwrap();
+    let mut tracker = MovementTracker::new(a, Instant::now());
+    assert_eq!(tracker.status, VehicleStatus::Stopped);
+    assert_eq!(tracker.observe(b, Instant::now()), VehicleStatus::Moving);
+    tokio::time::advance(Duration::from_secs(179)).await;
+    assert_eq!(tracker.observe(b, Instant::now()), VehicleStatus::Moving);
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert_eq!(tracker.observe(b, Instant::now()), VehicleStatus::Stopped);
+    assert_eq!(tracker.observe(a, Instant::now()), VehicleStatus::Moving);
+    tokio::time::advance(Duration::from_secs(100)).await;
+    tracker.observe(b, Instant::now());
+    tokio::time::advance(Duration::from_secs(100)).await;
+    assert_eq!(tracker.observe(b, Instant::now()), VehicleStatus::Moving);
+}
+\end{lstlisting}
+\begin{itemize}[leftmargin=*]
+    \item Controlla che lo stato iniziale sia \texttt{Stopped} e passi subito a \texttt{Moving} quando la coordinata cambia da \texttt{a} a \texttt{b}.
+    \item Avanza di \textbf{179 secondi} con coordinata costante \texttt{b}: verifica che lo stato sia ancora \texttt{Moving}.
+    \item Avanza di \textbf{1 ulteriore secondo} (totale \textbf{180 s}): verifica che lo stato diventi esattamente \texttt{Stopped}.
+    \item Verifica infine che un cambio intermedio di coordinata dopo 100 s azzeri il contatore \texttt{last\_change}, cosicché dopo altri 100 s il veicolo risulti ancora \texttt{Moving}.
+\end{itemize}
+
+\subsection{Modulo \texttt{protocol} (\texttt{src/protocol.rs})}
+
+\subsubsection*{3. \texttt{protocol::tests::fragmented\_coalesced\_and\_cancelled\_reads}}
+Testa il lettore \texttt{JsonReader} su un canale duplex in memoria (\texttt{tokio::io::duplex(1024)}) simulando condizioni avverse di rete TCP:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Frammentazione e Cancellazione}: scrive solo la prima metà di un JSON (\texttt{\{"id":1,}) e invoca \texttt{reader.receive::<Request>()} dentro un \texttt{tokio::time::timeout(5 ms)}. Il timeout scade e \textbf{cancella la future di lettura}.
+    \item \textbf{Coalescenza e Ripresa Cancel-Safe}: scrive poi sullo stream il resto del primo messaggio concatenato all'intero secondo messaggio (\texttt{"command":\{"type":"logout"\}\}\textbackslash n\{"id":2,"command":\{"type":"logout"\}\}\textbackslash n}).
+    \item Verifica che due chiamate successive a \texttt{receive()} restituiscano intatti sia la richiesta \texttt{id == 1} (dimostrando che i byte letti prima del timeout non sono andati persi) sia la richiesta \texttt{id == 2}, e che alla chiusura del writer venga restituito \texttt{Ok(None)}.
+\end{itemize}
+
+\subsubsection*{4. \texttt{protocol::tests::rejects\_oversized\_and\_truncated\_frames}}
+\begin{itemize}[leftmargin=*]
+    \item Invia un buffer di \texttt{MAX\_FRAME\_BYTES + 1} byte ($16\,385$ byte) privo di newline e verifica che \texttt{JsonReader} restituisca immediatamente errore per proteggere la memoria del server.
+    \item Invia un frame JSON troncato prima del newline (\texttt{\{"id":1}) seguito da EOF e verifica che venga restituito l'errore \texttt{UnexpectedEof}.
+\end{itemize}
+
+\subsection{Modulo \texttt{scenario} (\texttt{src/scenario.rs})}
+
+\subsubsection*{5. \texttt{scenario::tests::validates\_order\_coordinates\_and\_empty\_file}}
+Verifica il parser CSV \texttt{Scenario::parse}:
+\begin{itemize}[leftmargin=*]
+    \item Rifiuta file contenenti solo l'intestazione senza punti, file in cui la prima riga non parte da \texttt{0} secondi, file con tempi duplicati o non strettamente crescenti (\texttt{0} seguito da \texttt{0}) e file con coordinate \texttt{NaN}.
+    \item Verifica che su uno scenario valido \texttt{0s $\rightarrow$ 30s $\rightarrow$ 240s}, la ricerca binaria \texttt{position\_at(239 s)} restituisca la coordinata del secondo 30 e \texttt{position\_at(900 s)} mantenga la coordinata finale del secondo 240.
+\end{itemize}
+
+\subsubsection*{6. \texttt{scenario::tests::pause\_resume\_and\_finish\_keep\_position}}
+Verifica con tempo virtuale il comportamento di \texttt{Player}:
+\begin{itemize}[leftmargin=*]
+    \item Avvia lo scenario, avanza di 30 s, mette in pausa (\texttt{player.pause()}) e fa scorrere l'orologio di \textbf{600 secondi}: verifica che \texttt{player.elapsed()} rimanga fermo esattamente a \texttt{30 s} e mantenga la latitudine corrispondente (\texttt{46.0}).
+    \item Riprende l'esecuzione (\texttt{toggle\_pause()}), avanza oltre la fine dello scenario e verifica che il tempo trascorso si saturi alla durata massima dello scenario (\texttt{240 s}) mantenendo la posizione finale (\texttt{47.0}).
+\end{itemize}
+
+\subsection{Modulo \texttt{storage} (\texttt{src/storage.rs})}
+
+\subsubsection*{7. \texttt{storage::tests::registration\_hashes\_password\_and\_rejects\_duplicates}}
+Apre un database SQLite in memoria (\texttt{Store::open(":memory:")}) e verifica:
+\begin{itemize}[leftmargin=*]
+    \item La registrazione dell'utente \texttt{alice} e il successo di \texttt{authenticate} con la password corretta;
+    \item Il rifiuto di \texttt{authenticate} con password errata e il rifiuto di una seconda registrazione con lo stesso username \texttt{alice} (violazione del vincolo \texttt{UNIQUE});
+    \item Ispeziona direttamente la colonna \texttt{password\_hash} nella tabella \texttt{users} verificando che inizi con il prefisso PHC \texttt{\$argon2id\$} e non contenga la password in chiaro.
+\end{itemize}
+
+\subsection{Modulo \texttt{analysis} (\texttt{src/analysis.rs})}
+
+\subsubsection*{8. \texttt{analysis::tests::known\_route\_pause\_and\_clipped\_boundaries}}
+Costruisce 4 campioni della stessa sessione agli istanti $0\text{ s}$, $30\text{ s}$, $60\text{ s}$, $90\text{ s}$ (con movimento in $[0, 30]$, pausa in $[30, 60]$ e movimento in $[60, 90]$) e richiede il report sull'intervallo ritagliato $[15\text{ s}, 75\text{ s})$:
+\begin{itemize}[leftmargin=*]
+    \item Il primo segmento $[0, 30]$ e il terzo segmento $[60, 90]$ vengono dimezzati esattamente a metà ($15\text{ s}$ ciascuno, per un totale di $\text{movement\_seconds} = 30.0\text{ s}$);
+    \item Il segmento centrale di sosta $[30, 60]$ cade interamente nella finestra ($\text{pause\_seconds} = 30.0\text{ s}$, $\text{unknown\_seconds} = 0.0\text{ s}$);
+    \item Verifica che la distanza totale ritagliata sia $1111{,}95\text{ m}$ e la velocità media in movimento sia $133{,}43\text{ km/h}$.
+\end{itemize}
+
+\subsubsection*{9. \texttt{analysis::tests::no\_bridges\_across\_sessions\_missing\_samples\_or\_long\_gaps}}
+Verifica che tra un primo campione a $0\text{ s}$ (\texttt{sequence = 1, session\_id = 1}) e un secondo campione non venga creato alcun segmento in ciascuno dei tre casi invalidi:
+\begin{enumerate}
+    \item Sessione diversa (\texttt{session\_id = 2});
+    \item Sequenza non consecutiva (\texttt{sequence = 3}, pacchetto 2 mancante);
+    \item Distanza temporale superiore a 90 s ($t = 100\text{ s}$).
+\end{enumerate}
+In tutti e tre i casi accerta che $\text{distance\_m} == 0.0$, l'intera finestra di $120\text{ s}$ risulti $\text{unknown\_seconds} == 120.0$ e $\text{average\_kmh()} == \text{None}$.
+
+\subsubsection*{10. \texttt{analysis::tests::empty\_and\_single\_sample\_are\_unknown\_not\_stationary}}
+Verifica che una finestra temporale con zero campioni o con un solo campione puntuale produca $\text{pause\_seconds} == 0.0$ e $\text{unknown\_seconds} == 60.0$ (l'assenza di coppie di campioni non viene mai classificata come sosta).
+
+\subsection{Moduli \texttt{ui} (\texttt{src/ui/mod.rs}, \texttt{src/ui/client.rs}, \texttt{src/ui/server.rs})}
+
+\subsubsection*{11. \texttt{ui::tests::password\_is\_masked\_and\_unicode\_backspace\_is\_safe}}
+Istanzia un \texttt{Form} con \texttt{Field::password()}, inserisce una stringa contenente un carattere UTF-8 multi-byte (\texttt{"segretaè"}), simula la pressione di \texttt{Backspace} verificando che resti \texttt{"segreta"} senza errori di indice su byte, quindi disegna il form su un \texttt{ratatui::backend::TestBackend} da $80 \times 24$ e controlla che il buffer video contenga \texttt{"*******"} e non contenga mai la stringa in chiaro \texttt{"segreta"}.
+
+\subsubsection*{12. \texttt{ui::client::tests::login\_vehicle\_and\_messages\_render\_on\_small\_terminals}}
+Esegue il rendering di tutte le schermate del client (accesso, veicolo autenticato, messaggi) su \texttt{TestBackend} a tre risoluzioni: consigliata ($100 \times 30$), minima supportata ($60 \times 18$) e sotto-soglia ($20 \times 5$), verificando l'assenza di panic da overflow aritmetico sul layout.
+
+\subsubsection*{13. \texttt{ui::server::tests::all\_tabs\_render\_at\_supported\_and\_small\_sizes}}
+Esegue il rendering di tutte le 4 schede del server (\texttt{Flotta}, \texttt{Messaggi}, \texttt{Analisi}, \texttt{Eventi}) alle risoluzioni $100 \times 30$, $60 \times 18$ e $20 \times 5$ su \texttt{TestBackend}.
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 3
+% ---------------------------------------------------------------------------
+\section{Analisi Dettagliata dei 4 Integration Test (\texttt{tests/system.rs})}
+
+Il file \texttt{tests/system.rs} predispone due strutture ausiliarie:
+\begin{itemize}[leftmargin=*]
+    \item \texttt{TestDirectory}: crea una cartella temporanea univoca per ciascun test (includendo PID, timestamp in nanosecondi e contatore atomico) e la rimuove automaticamente tramite il trait \texttt{Drop} al termine del test.
+    \item \texttt{WireClient}: client TCP di test che dialoga con il server usando direttamente \texttt{JsonReader} e \texttt{send\_json}, permettendo anche di inviare pacchetti malformati, fuori ordine o non autorizzati per testare le difese del server.
+\end{itemize}
+
+\subsection{Test Integrato 1: \texttt{multiple\_clients\_authentication\_messaging\_and\_disconnect}}
+Verifica l'intero ciclo di vita multi-client:
+\begin{enumerate}[leftmargin=*]
+    \item Avvia un \texttt{RunningServer} su file SQLite e connette 3 client TCP: \texttt{alice}, \texttt{bob} e \texttt{outsider}.
+    \item Verifica che \texttt{outsider} non possa inviare messaggi senza essersi prima autenticato (\texttt{Reply::Error}).
+    \item Registra e autentica \texttt{alice} e \texttt{bob}; verifica che vengano respinti: un tentativo di registrare nuovamente \texttt{alice}, un login con password sbagliata e un secondo login contemporaneo sull'account \texttt{alice} già connesso (\textit{``Account già connesso''}).
+    \item Invia la prima posizione di \texttt{alice} (\texttt{sequence: 1}) verificando che lo stato restituito sia \texttt{Stopped}; ripete l'invio con \texttt{sequence: 1} verificando che il duplicato venga respinto; invia \texttt{sequence: 2} con latitudine variata verificando il passaggio a \texttt{Moving}; invia \texttt{sequence: 3} con latitudine invalida ($91.0^\circ$) verificando il rifiuto.
+    \item Testa i \textbf{tre flussi di messaggistica}:
+    \begin{itemize}
+        \item \texttt{alice $\rightarrow$ server}: verifica la presenza di \texttt{"alice $\rightarrow$ server: Sono arrivata"} nello stato del server;
+        \item \texttt{server $\rightarrow$ alice} (diretto): verifica che \texttt{alice} riceva il messaggio (\texttt{broadcast: false}) e che \texttt{bob} non riceva nulla;
+        \item \texttt{server $\rightarrow$ tutti} (broadcast): verifica che sia \texttt{alice} sia \texttt{bob} ricevano il messaggio (\texttt{broadcast: true}) e che \texttt{outsider} (connesso al socket ma non autenticato) non riceva nulla.
+    \end{itemize}
+    \item Esegue il logout di \texttt{alice}, chiude la connessione di \texttt{bob}, verifica che un socket possa riautenticarsi dopo il logout, arresta il server e riapre il database SQLite da disco, accertando che i 2 utenti siano persistiti con stato \texttt{Disconnected} e l'ultima posizione valida di \texttt{alice} (\texttt{45.001}).
+\end{enumerate}
+
+\subsection{Test Integrato 2: \texttt{stored\_report\_preserves\_pauses\_and\_session\_boundaries\_after\_restart}}
+Verifica la persistenza e il calcolo del report attraverso più sessioni e un riavvio del database:
+\begin{enumerate}[leftmargin=*]
+    \item Registra un veicolo e apre una prima sessione salvando 4 campioni a $0\text{ s}$ (\texttt{lon 0.0}), $30\text{ s}$ (\texttt{lon 0.001}, movimento), $60\text{ s}$ (\texttt{lon 0.001}, pausa) e $90\text{ s}$ (\texttt{lon 0.002}, movimento).
+    \item Chiude la prima sessione, apre una seconda sessione e salva a $120\text{ s}$ una coordinata lontana $(20.0^\circ, 20.0^\circ)$.
+    \item Chiude e riapre il file SQLite, quindi richiede il report su $[0\text{ s}, 150\text{ s})$: verifica che $\text{movement\_seconds} == 60.0\text{ s}$, $\text{pause\_seconds} == 30.0\text{ s}$, $\text{unknown\_seconds} == 60.0\text{ s}$ (i $30\text{ s}$ tra la fine della sessione 1 e l'inizio della sessione 2 più i $30\text{ s}$ finali in $[120, 150)$) e che la distanza sia esattamente $222{,}39\text{ m}$ (senza sommare il salto tra le due sessioni).
+\end{enumerate}
+
+\subsection{Test Integrato 3: \texttt{real\_client\_sends\_every\_thirty\_seconds\_even\_when\_paused\_and\_cpu\_logs\_at\_120}}
+Collega un \texttt{RunningClient} reale a un \texttt{RunningServer} reale e verifica l'interazione completa tra i timer:
+\begin{enumerate}[leftmargin=*]
+    \item Il client esegue registrazione, login (inviando subito il primo campione a $0\text{ s}$ con stato \texttt{Stopped}) e avvia lo scenario (\texttt{ClientAction::Restart}).
+    \item Viene messo in pausa l'orologio di Tokio (\texttt{tokio::time::pause()}) mantenendo attivo il polling di I/O tramite un task cooperativo (\texttt{tokio::task::yield\_now()}).
+    \item Avanza di \textbf{29 secondi}: verifica che non sia ancora partito il secondo invio. Avanza di \textbf{1 secondo} (totale \textbf{30 s}): il client invia la nuova coordinata e lo stato diventa \texttt{Moving}.
+    \item Invia al client il comando \texttt{ClientAction::Pause} per fermare il simulatore CSV e avanza per \textbf{6 intervalli da 30 secondi} ($180\text{ s}$ totali):
+    \begin{itemize}
+        \item ad ogni intervallo di 30 s verifica che il client abbia effettivamente trasmesso un nuovo campione e ricevuto un nuovo \texttt{last\_ack} dal server;
+        \item per i primi 5 intervalli ($150\text{ s}$) verifica che lo stato resti \texttt{Moving};
+        \item al $6^\circ$ intervallo (\textbf{180 s}) verifica che lo stato passi a \texttt{Stopped}.
+    \end{itemize}
+    \item Legge il file \texttt{cpu.jsonl} su disco e verifica che sia stato scritto il record di log CPU allo scadere dei \textbf{120 secondi} con \texttt{wall\_seconds >= 120.0} e \texttt{connected\_clients == 1}.
+\end{enumerate}
+
+\subsection{Test Integrato 4: \texttt{authenticated\_but\_silent\_client\_expires\_after\_ninety\_seconds}}
+Verifica il meccanismo di timeout del server (\texttt{DISCONNECT\_AFTER = 90 s}):
+\begin{itemize}[leftmargin=*]
+    \item Un client si autentica, invia la prima posizione e poi cessa di inviare pacchetti.
+    \item Avanzando il tempo virtuale di \textbf{89 secondi}, l'utente risulta ancora connesso nello stato del server; avanzando oltre i \textbf{90 secondi}, il server chiude la sessione e imposta l'utente a \texttt{Disconnected}.
+\end{itemize}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 4
+% ---------------------------------------------------------------------------
+\section{Verifica Multipiattaforma e Dimensione degli Eseguibili}
+
+La specifica di progetto richiede che l'applicazione sia eseguibile su almeno due piattaforme differenti e che nel report venga documentata la dimensione degli eseguibili prodotti.
+Il sistema è stato compilato, sottoposto ai test automatici e verificato interattivamente su \textbf{due piattaforme operative distinte} (\textbf{macOS ARM64} e \textbf{Windows x86\_64}), oltre a disporre di una pipeline di Continuous Integration GitHub Actions (\texttt{.github/workflows/rust.yml}) per \textbf{Linux (Ubuntu)} e \textbf{macOS}.
+
+\subsection{Riepilogo delle Piattaforme Verificate}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{Piattaforma} & \textbf{Sistema Operativo e Arch.} & \textbf{Toolchain} & \textbf{Esito Verifica} \\
+\midrule
+\textbf{macOS} & macOS 14.4 (\texttt{ARM64} Apple Silicon) & \texttt{rustc 1.93.1} & 17/17 test superati, Clippy 0 warning, build release e prova interattiva completate. \\
+\addlinespace
+\textbf{Windows} & Windows 11 NT 10.0.26300 (\texttt{x86\_64}) & \texttt{rustc 1.94.0} & Test automatici superati, Clippy 0 warning, build release e prova interattiva completate. \\
+\addlinespace
+\textbf{Linux (CI)} & Ubuntu Latest (\texttt{x86\_64}) & \texttt{stable} & Workflow CI predisposto in \texttt{.github/workflows/rust.yml}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Dimensioni degli Eseguibili Prodotti (\texttt{--release})}
+Compilando con \texttt{cargo build --locked --release --bins} (con \texttt{opt-level = "s"}, \texttt{lto = "thin"}, \texttt{codegen-units = 1}, \texttt{strip = true}), le dimensioni esatte in byte degli eseguibili autonomi sono le seguenti:
+
+\begin{center}
+\begin{tabular}{l r r}
+\toprule
+\textbf{Eseguibile} & \textbf{macOS ARM64} & \textbf{Windows x86\_64} \\
+\midrule
+\textbf{Server} (\texttt{server} / \texttt{server.exe}) & $2\,530\,096\text{ byte}$ ($\approx 2{,}53\text{ MB}$) & $2\,329\,088\text{ byte}$ ($\approx 2{,}33\text{ MB}$) \\
+\textbf{Client} (\texttt{client} / \texttt{client.exe}) & $1\,261\,120\text{ byte}$ ($\approx 1{,}26\text{ MB}$) & $1\,017\,856\text{ byte}$ ($\approx 1{,}02\text{ MB}$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{Osservazione tecnica sulle dimensioni:}
+Il binario \texttt{client} pesa circa $1\text{ MB}$, mentre il binario \texttt{server} pesa circa $2{,}3\text{--}2{,}5\text{ MB}$ poiché incorpora staticamente al proprio interno l'intero motore relazionale C di \textbf{SQLite 3} (\texttt{libsqlite3-sys} tramite la feature \texttt{bundled}), eliminando qualsiasi dipendenza da librerie di sistema esterne.
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 5
+% ---------------------------------------------------------------------------
+\section{Benchmark e Analisi del Consumo di Tempo CPU del Server}
+
+Ogni 120 secondi il server registra nel file JSONL l'intervallo reale trascorso (\texttt{wall\_seconds}), il tempo CPU consumato nell'intervallo (\texttt{cpu\_interval\_seconds}), il tempo CPU cumulativo dall'avvio (\texttt{cpu\_total\_seconds}), la percentuale di utilizzo riferita a un singolo core (\texttt{cpu\_percent\_one\_core}) e il numero di client autenticati (\texttt{connected\_clients}).
+
+\subsection{Misure Raccolte su macOS ARM64 (\texttt{documents/to\_delete/misure-cpu.jsonl})}
+Sessione reale eseguita con il server e due client (\texttt{milano.csv} e \texttt{fermo.csv}), comprendente registrazione account (hashing Argon2id), login, invio periodico delle coordinate ogni 30 s, messaggi diretti, broadcast e calcolo dei report:
+
+\begin{center}
+\begin{tabular}{l r r r r r}
+\toprule
+\textbf{Ora UTC} & \textbf{Wall Time (s)} & \textbf{CPU Intervallo (s)} & \textbf{CPU Totale (s)} & \textbf{\% di 1 Core} & \textbf{Client} \\
+\midrule
+\texttt{14:53:03} & $120{,}0095$ & $0{,}068151$ & $0{,}068151$ & $\mathbf{0{,}0568\,\%}$ & $0$ \\
+\texttt{14:55:03} & $119{,}9999$ & $0{,}150222$ & $0{,}218373$ & $\mathbf{0{,}1252\,\%}$ & $2$ \\
+\texttt{14:57:03} & $120{,}0000$ & $0{,}054623$ & $0{,}272996$ & $\mathbf{0{,}0455\,\%}$ & $2$ \\
+\texttt{14:59:03} & $120{,}0005$ & $0{,}065832$ & $0{,}338828$ & $\mathbf{0{,}0549\,\%}$ & $2$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Misure Raccolte su Windows x86\_64 (\texttt{logs/server-cpu.jsonl})}
+Sessione reale eseguita su Windows 11 con due finestre iniziali a 0 client seguite dall'ingresso e dall'attività di 2 client autenticati:
+
+\begin{center}
+\begin{tabular}{l r r r r r}
+\toprule
+\textbf{Ora UTC} & \textbf{Wall Time (s)} & \textbf{CPU Intervallo (s)} & \textbf{CPU Totale (s)} & \textbf{\% di 1 Core} & \textbf{Client} \\
+\midrule
+\texttt{19:30:01} & $120{,}0054$ & $0{,}078125$ & $0{,}078125$ & $\mathbf{0{,}0651\,\%}$ & $0$ \\
+\texttt{19:32:01} & $120{,}0090$ & $0{,}031250$ & $0{,}109375$ & $\mathbf{0{,}0260\,\%}$ & $0$ \\
+\texttt{19:34:01} & $119{,}9881$ & $0{,}250000$ & $0{,}359375$ & $\mathbf{0{,}2084\,\%}$ & $2$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Tracciato Originale JSONL Prodotti dal Server}
+\begin{lstlisting}
+{"timestamp":"2026-10-14T14:53:03.193276+00:00","process_id":46602,"wall_seconds":120.009512416,"cpu_total_seconds":0.068151,"cpu_interval_seconds":0.068151,"cpu_percent_one_core":0.05678799840779448,"connected_clients":0}
+{"timestamp":"2026-10-14T14:55:03.191954+00:00","process_id":46602,"wall_seconds":119.999886084,"cpu_total_seconds":0.218373,"cpu_interval_seconds":0.150222,"cpu_percent_one_core":0.12518511883823333,"connected_clients":2}
+{"timestamp":"2026-10-14T14:57:03.190723+00:00","process_id":46602,"wall_seconds":119.999976166,"cpu_total_seconds":0.272996,"cpu_interval_seconds":0.054623,"cpu_percent_one_core":0.04551917570753362,"connected_clients":2}
+{"timestamp":"2026-10-14T14:59:03.190008+00:00","process_id":46602,"wall_seconds":120.000493209,"cpu_total_seconds":0.338828,"cpu_interval_seconds":0.065832,"cpu_percent_one_core":0.05485977452221223,"connected_clients":2}
+\end{lstlisting}
+
+\subsection{Interpretazione Ingegneristica dei Risultati}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Stabilità del Timer Asincrono}: su entrambi i sistemi operativi l'intervallo reale \texttt{wall\_seconds} si discosta da $120{,}000\text{ s}$ per meno di $10\text{ ms}$, confermando che l'uso di \texttt{spawn\_blocking} impedisce qualsiasi blocco dei worker thread asincroni di Tokio.
+    \item \textbf{Consumo a Regime Trascurabile}: quando i client sono già autenticati e inviano telemetria ogni 30 secondi (finestre 3 e 4 su macOS), il server impiega circa $55\text{--}65\text{ ms}$ di CPU ogni 2 minuti, pari a circa lo \textbf{0,05\% di un singolo core}. Ciò deriva dal fatto che la TUI Ratatui non esegue un ciclo di rendering continuo (\textit{busy loop} a 60 FPS), ma ridisegna lo schermo solo quando lo stato cambia sul canale \texttt{watch} o arriva un evento da tastiera.
+    \item \textbf{Costo Crittografico di Argon2id}: nelle finestre in cui avvengono le registrazioni e i login dei due client (finestra 2 su macOS con $0{,}150\text{ s}$ di CPU e finestra 3 su Windows con $0{,}250\text{ s}$ di CPU), si osserva l'incremento atteso dovuto al calcolo intenzionalmente \textit{CPU/memory-hard} dell'hashing Argon2id, che rimane comunque entro lo \textbf{0,12\%--0,21\% di un core}.
+\end{enumerate}
+
+\end{document}
+

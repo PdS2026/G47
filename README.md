@@ -4,10 +4,9 @@ Progetto universitario in Rust per simulare e monitorare una flotta di veicoli.
 Server e client sono due eseguibili con interfaccia terminale **Ratatui**.
 
 ### Documentazione di progetto
-- **[Manuale Utente](documents/Manuale_Utente.md)**: installazione, avvio e guida completa alle interfacce TUI di client e server.
-- **[Manuale del Progettista](documents/Manuale_Progettista.md)**: architettura interna, protocollo TCP/JSON, persistenza SQLite, macchina a stati e algoritmo di analisi.
-- **[Test e Benchmark](documents/Test_e_Benchmark.md)**: catalogo dei 17 test automatici, dimensioni dei binari e misure del tempo CPU su macOS e Windows.
-- **[Specifica originale](documents/Progetto.md)** e **[Procedura di dimostrazione](documents/Dimostrazione.md)**.
+- **Manuale Utente**: [Markdown](documents/deliverables/Manuale_Utente.md) | [LaTeX](documents/deliverables/Manuale_Utente.tex) — installazione, avvio e guida completa alle interfacce TUI di client e server.
+- **Manuale del Progettista**: [Markdown](documents/deliverables/Manuale_Progettista.md) | [LaTeX](documents/deliverables/Manuale_Progettista.tex) — architettura interna, protocollo TCP/JSON, persistenza SQLite, macchina a stati e algoritmo di analisi.
+- **Test e Benchmark**: [Markdown](documents/deliverables/Test_e_Benchmark.md) | [LaTeX](documents/deliverables/Test_e_Benchmark.tex) — catalogo dei 17 test automatici, dimensioni dei binari e misure del tempo CPU su macOS e Windows.
 
 ## Compilazione
 

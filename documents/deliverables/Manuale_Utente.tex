@@ -1,0 +1,502 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{codebg}{RGB}{246,248,250}
+\definecolor{codeframe}{RGB}{208,215,222}
+\definecolor{accent}{RGB}{0,102,153}
+\definecolor{commentgreen}{RGB}{34,139,34}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accent,
+    urlcolor=accent,
+    citecolor=accent,
+    pdftitle={GeoRuggine (G47) - Manuale Utente},
+    pdfauthor={Gruppo G47 - Politecnico di Torino}
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    breaklines=true,
+    postbreak=\mbox{\textcolor{accent}{$\hookrightarrow$}\space},
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=b,
+    commentstyle=\color{commentgreen}\itshape,
+    keywordstyle=\color{accent}\bfseries,
+    literate=
+        {à}{{\`a}}1
+        {è}{{\`e}}1
+        {é}{{\'e}}1
+        {ì}{{\`i}}1
+        {ò}{{\`o}}1
+        {ù}{{\`u}}1
+        {À}{{\`A}}1
+        {È}{{\`E}}1
+        {×}{{$\times$}}1
+        {→}{{$\rightarrow$}}1
+        {↔}{{$\leftrightarrow$}}1
+        {↑}{{$\uparrow$}}1
+        {↓}{{$\downarrow$}}1
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textbf{GeoRuggine (G47)} --- Manuale Utente}
+\fancyhead[R]{\small Politecnico di Torino --- Programmazione di Sistema}
+\fancyfoot[C]{\thepage}
+\setlength{\headheight}{14pt}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+% FRONTESPIZIO
+% ---------------------------------------------------------------------------
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    {\scshape\Large Politecnico di Torino\par}
+    \vspace{0.3cm}
+    {\scshape\large Corso di Programmazione di Sistema\par}
+    \vspace{2.5cm}
+    \rule{\linewidth}{0.6mm}\\[0.4cm]
+    {\huge\bfseries GeoRuggine --- Gruppo G47\par}
+    \vspace{0.3cm}
+    {\Large\bfseries Manuale Utente\par}
+    \vspace{0.2cm}
+    {\large Guida all'installazione, configurazione, utilizzo delle interfacce TUI\\e simulazione della flotta di veicoli\par}
+    \rule{\linewidth}{0.6mm}\\[2cm]
+
+    \begin{tabular}{rl}
+        \textbf{Progetto:} & Progetto 2.1 --- Sistema di geolocalizzazione per una flotta di veicoli \\
+        \textbf{Gruppo:}   & G47 \\
+        \textbf{Linguaggio:} & Rust (\texttt{edition = "2024"}, MSRV \texttt{1.88}) \\
+        \textbf{Eseguibili:} & \texttt{server} e \texttt{client} (Interfacce TUI Ratatui) \\
+        \textbf{Piattaforme:} & Windows (\texttt{x86\_64}), macOS (\texttt{ARM64}/\texttt{x86\_64}), Linux (\texttt{x86\_64})
+    \end{tabular}
+
+    \vfill
+    {\large Anno Accademico 2025/2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------------------
+% SEZIONE 1
+% ---------------------------------------------------------------------------
+\section{Introduzione e Panoramica del Sistema}
+
+\textbf{GeoRuggine} è un sistema distribuito client/server sviluppato interamente in linguaggio \textbf{Rust} per simulare, monitorare in tempo reale e analizzare gli spostamenti geografici di una flotta di veicoli, consentendo al contempo la comunicazione testuale bidirezionale tra i singoli mezzi e la centrale operativa.
+
+Il sistema si compone di due eseguibili distinti, entrambi dotati di un'interfaccia utente testuale interattiva da terminale (\textbf{TUI}, \textit{Terminal User Interface}) realizzata con le librerie \textbf{Ratatui} e \textbf{Crossterm}:
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Applicazione Server (\texttt{server})}: rappresenta la centrale operativa di controllo della flotta. Accetta connessioni TCP simultanee da più veicoli, gestisce la registrazione e l'autenticazione sicura degli account (con hashing \textbf{Argon2id}), riceve i campioni di posizione inviati ogni \textbf{30 secondi}, calcola automaticamente lo stato operativo di ciascun mezzo (\texttt{Sconnesso}, \texttt{Fermo}, \texttt{In movimento}), archivia in modo persistente utenti, sessioni e coordinate in un database \textbf{SQLite} locale, permette all'operatore di inviare messaggi di testo diretti o in \textbf{broadcast}, elabora statistiche storiche di percorrenza (giorno, settimana, mese) e registra ogni \textbf{120 secondi} il consumo di tempo CPU del processo.
+    \item \textbf{Applicazione Client (\texttt{client})}: rappresenta l'unità di bordo di un singolo veicolo simulato. Consente all'utente di caricare uno scenario di percorso in formato CSV, creare un nuovo account o autenticarsi presso il server, avviare, riavviare o mettere in pausa il movimento simulato lungo il tracciato, trasmettere automaticamente la telemetria geografica ogni 30 secondi e scambiare messaggi di testo con il server.
+\end{itemize}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 2
+% ---------------------------------------------------------------------------
+\section{Requisiti di Sistema e Procedura di Installazione}
+
+\subsection{Requisiti Software e Ambientali}
+Per compilare ed eseguire correttamente \textbf{GeoRuggine} sono richiesti i seguenti componenti:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Sistema Operativo}:
+    \begin{itemize}
+        \item \textbf{Windows} 10/11 (\texttt{x86\_64});
+        \item \textbf{macOS} 13 o successivo (\texttt{ARM64} Apple Silicon o \texttt{x86\_64});
+        \item \textbf{Linux} (qualsiasi distribuzione moderna, es. Ubuntu 22.04/24.04 LTS, Debian, Fedora).
+    \end{itemize}
+    \item \textbf{Toolchain Rust}: compilatore \texttt{rustc} e gestore di pacchetti \texttt{cargo} versione \textbf{1.88 o successiva}, installabili tramite l'installer ufficiale \texttt{rustup} (\url{https://rustup.rs/}).
+    \item \textbf{Compilatore C di sistema}: necessario esclusivamente in fase di compilazione affinché il crate \texttt{rusqlite} (configurato con la feature \texttt{bundled}) possa compilare e incorporare il motore C di SQLite direttamente dentro l'eseguibile del server:
+    \begin{itemize}
+        \item Su \textbf{Windows}: installare \textit{Visual Studio C++ Build Tools} (selezionando il carico di lavoro \textit{Sviluppo di applicazioni desktop con C++}).
+        \item Su \textbf{macOS}: installare gli \textit{Xcode Command Line Tools} eseguendo nel terminale:
+\begin{lstlisting}[language=bash]
+xcode-select --install
+\end{lstlisting}
+        \item Su \textbf{Linux (Ubuntu/Debian)}: installare i pacchetti base di compilazione eseguendo:
+\begin{lstlisting}[language=bash]
+sudo apt update && sudo apt install -y build-essential pkg-config
+\end{lstlisting}
+    \end{itemize}
+    \item \textbf{Terminale Interattivo}: una finestra di terminale (es. Windows Terminal / PowerShell, Terminale macOS, iTerm2, GNOME Terminal) con dimensione minima di \textbf{60 colonne $\times$ 18 righe} (dimensione consigliata: almeno \textbf{100 colonne $\times$ 30 righe}). Se la finestra viene ristretta sotto la soglia minima di $60 \times 18$, l'interfaccia non va in errore ma mostra un avviso chiedendo di allargare il terminale.
+    \item \textbf{Nessun DBMS esterno}: non è necessario installare né configurare alcun server database esterno, poiché SQLite è interamente incorporato nel binario del server.
+\end{enumerate}
+
+\subsection{Compilazione in Modalità Release}
+Posizionarsi con il terminale nella cartella principale del progetto (\texttt{G47}) ed eseguire il comando:
+
+\begin{lstlisting}[language=bash]
+cargo build --locked --release --bins
+\end{lstlisting}
+
+\noindent\textbf{Dettagli sul comando di build:}
+\begin{itemize}[leftmargin=*]
+    \item L'opzione \texttt{--locked} garantisce che Cargo utilizzi esattamente le versioni delle dipendenze certificate nel file \texttt{Cargo.lock}, assicurando una compilazione riproducibile.
+    \item L'opzione \texttt{--release} attiva le ottimizzazioni di dimensione e prestazione definite in \texttt{Cargo.toml} (\texttt{opt-level = "s"}, \texttt{lto = "thin"}, \texttt{codegen-units = 1}, \texttt{strip = true}).
+    \item L'opzione \texttt{--bins} compila entrambi i target eseguibili (\texttt{server} e \texttt{client}).
+\end{itemize}
+
+Al termine della compilazione i due eseguibili sono pronti all'uso nei seguenti percorsi:
+\begin{itemize}
+    \item \textbf{macOS / Linux}: \texttt{./target/release/server} e \texttt{./target/release/client}
+    \item \textbf{Windows}: \texttt{.\textbackslash target\textbackslash release\textbackslash server.exe} e \texttt{.\textbackslash target\textbackslash release\textbackslash client.exe}
+\end{itemize}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 3
+% ---------------------------------------------------------------------------
+\section{Avvio e Configurazione da Riga di Comando}
+
+\subsection{Avvio e Parametri del Server}
+Per avviare il server con la configurazione predefinita, aprire un terminale nella radice del progetto ed eseguire:
+
+\begin{lstlisting}[language=bash]
+# Su Linux e macOS
+./target/release/server
+
+# Su Windows (PowerShell o CMD)
+.\target\release\server.exe
+\end{lstlisting}
+
+In fase di sviluppo è altresì possibile avviare il server direttamente tramite Cargo:
+\begin{lstlisting}[language=bash]
+cargo run --release --bin server
+\end{lstlisting}
+
+\subsubsection*{Parametri opzionali del Server}
+L'eseguibile \texttt{server} supporta i seguenti argomenti da riga di comando:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Opzione} & \textbf{Valore Predefinito} & \textbf{Descrizione} \\
+\midrule
+\texttt{--bind <IP:PORTA>} & \texttt{127.0.0.1:7878} & Indirizzo IP e porta TCP su cui il server resta in ascolto. Usare \texttt{0.0.0.0:7878} per accettare connessioni da altri computer sulla rete locale. \\
+\addlinespace
+\texttt{--db <PERCORSO>} & \texttt{data/georuggine.db} & Percorso del file database SQLite. Se il file o la cartella genitore non esistono, vengono creati automaticamente all'avvio. \\
+\addlinespace
+\texttt{--cpu-log <PERCORSO>} & \texttt{logs/server-cpu.jsonl} & Percorso del file di log (in formato JSON Lines) su cui il server scrive in modalità \textit{append} i dati sul consumo di CPU ogni 120 secondi. \\
+\addlinespace
+\texttt{--help} / \texttt{-h} & --- & Stampa a video la guida sintetica delle opzioni e termina con codice 0. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\noindent\textbf{Esempio di avvio personalizzato del server:}
+\begin{lstlisting}[language=bash]
+./target/release/server --bind 0.0.0.0:7878 --db data/flotta.db --cpu-log logs/cpu.jsonl
+\end{lstlisting}
+
+\noindent\textit{Avvertenza importante:} avviare una sola istanza di \texttt{server} per ciascun file database SQLite.
+
+\subsection{Avvio e Parametri del Client}
+Con il server in esecuzione, aprire un nuovo terminale per ciascun veicolo che si desidera simulare ed eseguire:
+
+\begin{lstlisting}[language=bash]
+# Su Linux e macOS (con caricamento immediato dello scenario milano.csv)
+./target/release/client --scenario scenarios/milano.csv
+
+# Su Windows (PowerShell)
+.\target\release\client.exe --scenario scenarios/milano.csv
+\end{lstlisting}
+
+È anche possibile avviare il client senza specificare \texttt{--scenario} e caricare il file CSV successivamente dall'interno della TUI premendo il tasto \textbf{\texttt{F}}.
+
+\subsubsection*{Parametri opzionali del Client}
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Opzione} & \textbf{Valore Predefinito} & \textbf{Descrizione} \\
+\midrule
+\texttt{--server <HOST:PORTA>} & \texttt{127.0.0.1:7878} & Indirizzo e porta TCP del server GeoRuggine a cui connettersi. \\
+\addlinespace
+\texttt{--scenario <FILE.csv>} & \textit{Nessuno} & Percorso del file CSV contenente la sequenza di coordinate e tempi da caricare all'avvio. \\
+\addlinespace
+\texttt{--help} / \texttt{-h} & --- & Stampa a video la guida sintetica delle opzioni e termina. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 4
+% ---------------------------------------------------------------------------
+\section{Guida Completa all'Utilizzo del Client}
+
+\subsection{Struttura della TUI del Client}
+La schermata del client è organizzata verticalmente in quattro aree:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Intestazione superiore}: mostra il titolo \texttt{GEORUGGINE / CLIENT}, l'indirizzo del server a cui è puntato e lo stato attuale del socket TCP (\texttt{Connesso} oppure \texttt{Scollegato}).
+    \item \textbf{Barra delle schede (Tab)}: permette di selezionare tra \textbf{\texttt{1 Veicolo}} e \textbf{\texttt{2 Messaggi}}.
+    \item \textbf{Area centrale principale}:
+    \begin{itemize}
+        \item Nella scheda \textbf{\texttt{1 Veicolo}}, prima dell'autenticazione mostra il pannello \textit{Accesso e configurazione} con il percorso dello scenario CSV selezionato e i comandi rapidi per registrarsi o accedere. Dopo il login, l'area si divide in due riquadri:
+        \begin{itemize}
+            \item \textbf{Riquadro Veicolo}: indica l'username autenticato, lo \textit{Stato rilevato dal server} (\texttt{Fermo}, \texttt{In movimento} o \texttt{In attesa di conferma}), la \textit{Posizione simulata} corrente (latitudine e longitudine a 6 cifre decimali), l'orario locale dell'\textit{Ultima conferma} ricevuta dal server e il conto alla rovescia in secondi verso il \textit{Prossimo invio}.
+            \item \textbf{Riquadro Simulazione}: indica il file CSV in uso, lo stato del riproduttore (\texttt{In pausa / pronto}, \texttt{In esecuzione}, \texttt{Terminato (posizione finale)}) e il cronometro \texttt{tempo\_trascorso / durata\_totale} nel formato \texttt{HH:MM:SS}.
+        \end{itemize}
+        \item Nella scheda \textbf{\texttt{2 Messaggi}}, mostra la cronologia completa della conversazione testuale con il server (messaggi inviati dal veicolo, messaggi diretti ricevuti dal server e comunicazioni broadcast contrassegnate dall'etichetta \texttt{[broadcast]}).
+    \end{itemize}
+    \item \textbf{Barra di stato inferiore}: riporta sulla prima riga (in giallo) l'ultimo avviso o esito di operazione (\texttt{notice}) e sulla seconda riga il promemoria dei tasti rapidi.
+\end{enumerate}
+
+\subsection{Comandi da Tastiera del Client}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Tasto} & \textbf{Contesto} & \textbf{Azione Eseguita} \\
+\midrule
+\texttt{1} / \texttt{2} / \texttt{Tab} & Sempre & Passa tra la scheda \texttt{1 Veicolo} e la scheda \texttt{2 Messaggi}. \\
+\addlinespace
+\texttt{F} & Non autenticato & Apre la finestra di dialogo per inserire il percorso del file scenario CSV (precompilato con \texttt{scenarios/milano.csv} se vuoto). \\
+\addlinespace
+\texttt{C} & Non autenticato & Apre il modulo di \textbf{registrazione} di un nuovo account veicolo sul server. \\
+\addlinespace
+\texttt{A} & Non autenticato & Apre il modulo di \textbf{login}. Richiede che uno scenario CSV sia già stato caricato. \\
+\addlinespace
+\texttt{S} & Autenticato & \textbf{Avvia} (o riavvia dall'istante \texttt{0 s}) la riproduzione dello scenario CSV caricato. \\
+\addlinespace
+\texttt{P} & Autenticato & Mette in \textbf{pausa} l'avanzamento del veicolo lungo lo scenario CSV, oppure lo \textbf{riprende} dal punto in cui era stato sospeso. \\
+\addlinespace
+\texttt{M} & Autenticato & Apre il modulo per inviare un messaggio di testo alla centrale operativa (server). \\
+\addlinespace
+\texttt{L} & Autenticato & Esegue il \textbf{logout} dell'account corrente, sospendendo la simulazione ma mantenendo aperta la connessione TCP (così da poter cambiare scenario CSV o accedere con un altro utente). \\
+\addlinespace
+\texttt{R} & Scollegato & Tenta di ristabilire la connessione TCP verso il server dopo una caduta di rete o un riavvio del server. \\
+\addlinespace
+\texttt{$\uparrow$} / \texttt{$\downarrow$} & Scheda Messaggi & Scorre verso l'alto o verso il basso la cronologia dei messaggi. \\
+\addlinespace
+\texttt{?} / \texttt{F1} & Sempre & Apre o chiude il popup di aiuto contestuale. \\
+\addlinespace
+\texttt{Q} / \texttt{Ctrl+C} & Sempre & Chiude ordinatamente la connessione e termina l'applicazione client. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Compilazione dei Moduli Interattivi e Regole di Validazione}
+Tutti i popup di inserimento dati (scenario, registrazione, login, messaggio) condividono le stesse scorciatoie di editing:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{\texttt{Tab}} o \textbf{\texttt{$\downarrow$}}: sposta il cursore al campo successivo;
+    \item \textbf{\texttt{Shift+Tab}} o \textbf{\texttt{$\uparrow$}}: sposta il cursore al campo precedente;
+    \item \textbf{\texttt{Invio}}: valida i campi e invia il comando al server (se la validazione fallisce, l'errore viene mostrato in basso nel popup senza chiudere la finestra);
+    \item \textbf{\texttt{Esc}}: annulla l'inserimento e chiude il popup;
+    \item \textbf{\texttt{Backspace}}: elimina l'ultimo carattere inserito (supporta correttamente caratteri Unicode multi-byte);
+    \item \textbf{\texttt{Ctrl+U}}: cancella l'intero contenuto del campo selezionato.
+\end{itemize}
+
+\noindent\textbf{Vincoli di validazione applicati sia dal client sia dal server:}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Username}: lunghezza compresa tra \textbf{3 e 32 caratteri}; sono ammessi esclusivamente caratteri ASCII alfanumerici (\texttt{a-z}, \texttt{A-Z}, \texttt{0-9}), trattino basso (\texttt{\_}) e trattino (\texttt{-}). Gli username sono \textit{case-sensitive}.
+    \item \textbf{Password}: lunghezza compresa tra \textbf{8 e 128 caratteri} Unicode. Durante la digitazione il testo viene sempre mascherato con asterischi (\texttt{*}).
+    \item \textbf{Messaggio di testo}: lunghezza compresa tra \textbf{1 e 1000 caratteri} (esclusi spazi iniziali/finali), senza caratteri di controllo.
+\end{itemize}
+
+\subsection{Comportamento della Telemetria, della Pausa e delle Disconnessioni}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Invio immediato al login e periodo di 30 secondi}: non appena il server conferma il login, il client invia immediatamente il primo campione di posizione (\texttt{sequence = 1}) corrispondente all'istante \texttt{0 s} dello scenario, e programma i successivi invii esattamente ogni \textbf{30 secondi}.
+    \item \textbf{Effetto della pausa (\texttt{P})}: mettere in pausa lo scenario congela l'avanzamento del veicolo sulle coordinate attuali, ma \textbf{non interrompe l'invio periodico ogni 30 secondi}. Il client continua quindi a comunicare al server la propria posizione ferma: dopo \textbf{180 secondi (3 minuti)} di coordinate invariate, il server aggiorna lo stato del veicolo da \texttt{In movimento} a \texttt{Fermo}.
+    \item \textbf{Fine del percorso CSV}: quando il tempo trascorso raggiunge l'ultimo istante definito nel file CSV, la dicitura passa a \texttt{Terminato (posizione finale)} e il client continua a inviare ogni 30 secondi l'ultima coordinata del tragitto.
+    \item \textbf{Gestione delle disconnessioni}: se il server diventa irraggiungibile o non conferma una richiesta entro 15 secondi, il client chiude il socket, mette automaticamente in pausa il simulatore e avvisa l'utente. Premendo \textbf{\texttt{R}} ci si ricollega e si può effettuare un nuovo login con \textbf{\texttt{A}}: il client non inventa né ritrasmette a raffica posizioni storiche relative al periodo in cui era scollegato.
+\end{itemize}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 5
+% ---------------------------------------------------------------------------
+\section{Guida Completa all'Utilizzo del Server}
+
+\subsection{Struttura della TUI del Server}
+L'interfaccia dell'operatore sul server è suddivisa in quattro schede principali navigabili tramite i tasti numerici \textbf{\texttt{1}}, \textbf{\texttt{2}}, \textbf{\texttt{3}}, \textbf{\texttt{4}} oppure \textbf{\texttt{Tab}}:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Scheda \texttt{1 Flotta}}:
+    Presenta una tabella interattiva di tutti gli account veicolo registrati nel database (ordinati alfabeticamente per username). Per ciascun veicolo vengono mostrati:
+    \begin{itemize}
+        \item \textbf{Utente}: lo username del veicolo;
+        \item \textbf{Stato}: colorato dinamicamente in base alla condizione operativa:
+        \begin{itemize}
+            \item \textcolor{gray}{\textbf{Sconnesso}} (grigio scuro): utente non connesso;
+            \item \textcolor{orange}{\textbf{Fermo}} (giallo): utente connesso alla prima posizione ricevuta, oppure rimasto alle stesse coordinate per almeno 180 secondi;
+            \item \textcolor{green!60!black}{\textbf{In movimento}} (verde): utente connesso le cui coordinate sono variate negli ultimi 180 secondi.
+        \end{itemize}
+        \item \textbf{Coordinate}: latitudine e longitudine dell'ultimo campione ricevuto (persiste anche dopo la disconnessione o il riavvio del server);
+        \item \textbf{Ultimo campione}: data e ora locale (\texttt{GG/MM HH:MM:SS}) dell'ultima posizione registrata.
+    \end{itemize}
+
+    \item \textbf{Scheda \texttt{2 Messaggi}}:
+    Mostra il registro cronologico (fino alle ultime 300 voci della sessione server) di tutti i messaggi ricevuti dai veicoli (\texttt{utente $\rightarrow$ server: testo}) e di tutti i messaggi inviati dall'operatore, sia diretti (\texttt{server $\rightarrow$ utente: testo}) sia broadcast (\texttt{server $\rightarrow$ tutti: testo}).
+
+    \item \textbf{Scheda \texttt{3 Analisi}}:
+    Visualizza il report analitico calcolato per l'utente selezionato nella flotta. La schermata è divisa in due parti:
+    \begin{itemize}
+        \item \textbf{Riquadro superiore (\textit{Statistiche})}: riporta l'utente analizzato, gli estremi temporali dell'intervallo \texttt{GG/MM/AAAA HH:MM $\rightarrow$ GG/MM/AAAA HH:MM}, la \textbf{distanza totale percorsa} (in km), la \textbf{velocità media in movimento} (in km/h, oppure \textit{non applicabile} se il tempo in movimento è nullo), la \textbf{durata del movimento} (\texttt{HH:MM:SS}), la \textbf{durata delle pause} (\texttt{HH:MM:SS}), il \textbf{tempo senza dati} (\texttt{HH:MM:SS}) e il numero totale di campioni ricadenti nella finestra.
+        \item \textbf{Tabella inferiore paginata}: premendo il tasto \textbf{\texttt{V}} l'operatore può alternare in tempo reale tra due viste dettagliate:
+        \begin{enumerate}
+            \item \textit{Tragitto campionato}: elenca ogni singolo campione GPS con Orario locale, ID Sessione, Latitudine e Longitudine;
+            \item \textit{Intervalli osservati}: elenca ogni singolo segmento valido ricostruito tra campioni consecutivi, indicando orario di Inizio, Fine, Tipo (\texttt{Movimento} o \texttt{Pausa}), Distanza in metri e Durata.
+        \end{enumerate}
+    \end{itemize}
+
+    \item \textbf{Scheda \texttt{4 Eventi}}:
+    Divisa in due pannelli:
+    \begin{itemize}
+        \item \textbf{Tempo CPU del processo}: mostra i dettagli dell'ultimo campione scritto ogni 120 secondi nel file di log CPU (timestamp UTC, tempo CPU cumulativo totale, tempo CPU speso nell'ultimo intervallo rispetto ai secondi reali trascorsi, percentuale equivalente su singolo core e numero di client connessi).
+        \item \textbf{Eventi}: mostra il log cronologico degli eventi di sistema (avvio server, registrazioni, autenticazioni, logout, disconnessioni e timeout di 90 secondi).
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Comandi da Tastiera del Server}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Tasto} & \textbf{Contesto} & \textbf{Azione Eseguita} \\
+\midrule
+\texttt{1} / \texttt{2} / \texttt{3} / \texttt{4} & Sempre & Passa direttamente alla scheda \texttt{1 Flotta}, \texttt{2 Messaggi}, \texttt{3 Analisi} o \texttt{4 Eventi}. \\
+\addlinespace
+\texttt{Tab} & Sempre & Passa ciclicamente alla scheda successiva. \\
+\addlinespace
+\texttt{$\uparrow$} / \texttt{$\downarrow$} & Sempre & Nella scheda \texttt{1 Flotta} seleziona l'utente precedente/successivo; nella scheda \texttt{3 Analisi} scorre le righe della tabella di campioni/segmenti; nelle schede \texttt{2} e \texttt{4} scorre il registro testuale. \\
+\addlinespace
+\texttt{M} & Sempre & Apre il modulo per inviare un \textbf{messaggio diretto} all'utente attualmente selezionato nella Flotta (solo se l'utente risulta connesso). \\
+\addlinespace
+\texttt{B} & Sempre & Apre il modulo per inviare un \textbf{messaggio broadcast} a tutti i veicoli attualmente autenticati e connessi. \\
+\addlinespace
+\texttt{G} & Sempre & Richiede ed espone nella scheda \texttt{3 Analisi} il report del \textbf{giorno corrente} (dalla mezzanotte locale all'istante attuale) per l'utente selezionato. \\
+\addlinespace
+\texttt{W} & Sempre & Richiede il report della \textbf{settimana corrente} (dalla mezzanotte di lunedì all'istante attuale) per l'utente selezionato. \\
+\addlinespace
+\texttt{N} & Sempre & Richiede il report del \textbf{mese corrente} (dalla mezzanotte del primo giorno del mese all'istante attuale) per l'utente selezionato. \\
+\addlinespace
+\texttt{V} & Scheda Analisi & Alterna la tabella inferiore tra la vista \textit{Tragitto campionato} (coordinate) e la vista \textit{Intervalli osservati} (segmenti di movimento/pausa). \\
+\addlinespace
+\texttt{?} / \texttt{F1} & Sempre & Mostra o nasconde la finestra di aiuto contestuale. \\
+\addlinespace
+\texttt{Q} / \texttt{Ctrl+C} & Sempre & Chiude ordinatamente tutte le sessioni client aperte nel database e arresta il server. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 6
+% ---------------------------------------------------------------------------
+\section{Formato e Creazione degli Scenari CSV}
+
+Il movimento dei veicoli è definito tramite file di testo CSV codificati in UTF-8. La prima riga deve contenere obbligatoriamente l'intestazione \texttt{secondi,latitudine,longitudine}, seguita da una o più righe di punti temporizzati (\textit{waypoint}):
+
+\begin{lstlisting}
+secondi,latitudine,longitudine
+0,45.464200,9.190000
+30,45.464800,9.190700
+60,45.465400,9.191400
+90,45.466000,9.192100
+120,45.466000,9.192100
+\end{lstlisting}
+
+\subsection{Regole Sintattiche e Semantiche del Formato CSV}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Colonna \texttt{secondi}}: intero senza segno ($\ge 0$) che indica i secondi trascorsi dall'avvio dello scenario (\textbf{\texttt{S}}). La prima riga di dati deve avere obbligatoriamente \texttt{secondi = 0}; ogni riga successiva deve avere un valore di \texttt{secondi} strettamente maggiore del precedente.
+    \item \textbf{Colonne \texttt{latitudine} e \texttt{longitudine}}: numeri in virgola mobile finiti con il punto (\texttt{.}) come separatore decimale, rispettivamente compresi negli intervalli geografici $[-90.0, +90.0]$ e $[-180.0, +180.0]$.
+    \item \textbf{Mantenimento della posizione}: tra due righe consecutive $t_i$ e $t_{i+1}$, il simulatore mantiene costante la coordinata raggiunta all'istante $t_i$. Superato l'ultimo istante del file, il veicolo rimane fermo nell'ultima coordinata.
+    \item \textbf{Rappresentazione delle soste}: per codificare una sosta nel CSV è sufficiente ripetere le stesse coordinate per più righe consecutive (oppure distanziare il secondo successivo di oltre 180 secondi dopo aver ripetuto la coordinata di arresto).
+    \item \textbf{Dimensione massima}: per sicurezza, il caricamento rifiuta file di dimensione superiore a \textbf{1 MiB}.
+\end{enumerate}
+
+\subsection{Scenari Predefiniti Inclusi nel Progetto}
+Nella cartella \texttt{scenarios/} sono già pronti tre scenari pensati per coprire tutti i casi d'uso durante i test e la dimostrazione:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{\texttt{scenarios/milano.csv}} (durata 390 s): il veicolo parte da Piazza del Duomo (Milano), si muove per i primi 90 secondi, effettua una \textbf{sosta di 210 secondi} (dal secondo 90 al secondo 300 mantiene la coordinata \texttt{45.466000, 9.192100}, superando la soglia dei 180 secondi e facendo scattare sul server il passaggio da \texttt{In movimento} a \texttt{Fermo}), e infine riparte dal secondo 330 al secondo 390 tornando \texttt{In movimento}.
+    \item \textbf{\texttt{scenarios/roma.csv}} (durata 180 s): il veicolo si muove costantemente a ogni intervallo di 30 secondi da \texttt{0 s} a \texttt{180 s}, per poi sostare indefinitamente nella coordinata finale.
+    \item \textbf{\texttt{scenarios/fermo.csv}} (durata 300 s): mantiene la medesima coordinata (\texttt{45.464200, 9.190000}) dall'inizio alla fine, simulando un mezzo parcheggiato.
+\end{itemize}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 7
+% ---------------------------------------------------------------------------
+\section{Guida Passo-Passo alla Dimostrazione Completa}
+
+Questa sequenza operativa permette di mostrare in pochi minuti tutte le funzionalità richieste dalla specifica di progetto utilizzando tre terminali sulla stessa macchina:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Avvio del Server (Terminale 1)}:
+\begin{lstlisting}[language=bash]
+./target/release/server --db data/demo.db --cpu-log logs/demo-cpu.jsonl
+\end{lstlisting}
+    \item \textbf{Avvio del Primo Veicolo in movimento e sosta (Terminale 2)}:
+\begin{lstlisting}[language=bash]
+./target/release/client --scenario scenarios/milano.csv
+\end{lstlisting}
+    \item \textbf{Avvio del Secondo Veicolo sempre fermo (Terminale 3)}:
+\begin{lstlisting}[language=bash]
+./target/release/client --scenario scenarios/fermo.csv
+\end{lstlisting}
+    \item \textbf{Registrazione e Login}:
+    \begin{itemize}
+        \item Nel Terminale 2 premere \textbf{\texttt{C}}, registrare l'utente \texttt{milano01} (password es. \texttt{password123}), quindi premere \textbf{\texttt{A}} ed effettuare il login.
+        \item Nel Terminale 3 premere \textbf{\texttt{C}}, registrare l'utente \texttt{fermo01} (password es. \texttt{password123}), quindi premere \textbf{\texttt{A}} ed effettuare il login.
+        \item Osservare nella scheda \textbf{\texttt{1 Flotta}} del server che entrambi gli utenti compaiono connessi con stato iniziale \textbf{\texttt{Fermo}} e la rispettiva prima coordinata.
+    \end{itemize}
+    \item \textbf{Avvio della Simulazione e Transizioni di Stato}:
+    \begin{itemize}
+        \item Premere \textbf{\texttt{S}} sia nel Terminale 2 sia nel Terminale 3.
+        \item Al successivo invio automatico (dopo 30 s), sul server \texttt{milano01} diventa verde (\textbf{\texttt{In movimento}}), mentre \texttt{fermo01} rimane giallo (\textbf{\texttt{Fermo}}).
+        \item Quando \texttt{milano01} entra nella fase di sosta del CSV (o se si preme \textbf{\texttt{P}} per metterlo manualmente in pausa), dopo 180 secondi di campioni a coordinate costanti il server riporta automaticamente \texttt{milano01} allo stato \textbf{\texttt{Fermo}}.
+    \end{itemize}
+    \item \textbf{Comunicazione Testuale Diretta e Broadcast}:
+    \begin{itemize}
+        \item Dal Terminale 2 premere \textbf{\texttt{M}}, digitare \texttt{Traffico intenso in centro} e premere \texttt{Invio}.
+        \item Sul server premere \textbf{\texttt{2}} per mostrare il messaggio ricevuto da \texttt{milano01}.
+        \item Tornare su \textbf{\texttt{1 Flotta}}, selezionare \texttt{milano01} con le frecce \texttt{$\uparrow$}/\texttt{$\downarrow$}, premere \textbf{\texttt{M}} e inviare \texttt{Ricevuto, mantieni la posizione}: verificare nella scheda \textbf{\texttt{2 Messaggi}} dei due client che solo \texttt{milano01} lo ha ricevuto.
+        \item Sul server premere \textbf{\texttt{B}} e inviare \texttt{Avviso meteo a tutta la flotta}: verificare che entrambi i client lo ricevano con l'indicazione \texttt{[broadcast]}.
+    \end{itemize}
+    \item \textbf{Analisi del Percorso e Statistiche}:
+    \begin{itemize}
+        \item Sul server selezionare \texttt{milano01} e premere \textbf{\texttt{G}} (giorno corrente): si apre automaticamente la scheda \textbf{\texttt{3 Analisi}} con distanza percorsa, velocità media in movimento, tempo di movimento e tempo di pausa.
+        \item Premere \textbf{\texttt{V}} per commutare dalla lista dei campioni GPS al dettaglio dei singoli intervalli classificati come \texttt{Movimento} o \texttt{Pausa}.
+        \item Premere \textbf{\texttt{W}} e \textbf{\texttt{N}} per mostrare l'analisi settimanale e mensile.
+    \end{itemize}
+    \item \textbf{Verifica del Log CPU e della Persistenza}:
+    \begin{itemize}
+        \item Passati 2 minuti dall'avvio del server, premere \textbf{\texttt{4}} sul server per mostrare nella TUI (e nel file \texttt{logs/demo-cpu.jsonl}) la rilevazione del tempo di CPU.
+        \item Premere \textbf{\texttt{L}} nel Terminale 2 per eseguire il logout: sul server \texttt{milano01} passa a \textbf{\texttt{Sconnesso}} ma conserva l'ultima posizione e tutto lo storico analizzabile anche dopo il riavvio del server.
+    \end{itemize}
+\end{enumerate}
+
+\end{document}
+

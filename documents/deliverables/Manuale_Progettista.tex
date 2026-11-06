@@ -1,0 +1,635 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+\definecolor{codebg}{RGB}{246,248,250}
+\definecolor{codeframe}{RGB}{208,215,222}
+\definecolor{accent}{RGB}{0,102,153}
+\definecolor{commentgreen}{RGB}{34,139,34}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accent,
+    urlcolor=accent,
+    citecolor=accent,
+    pdftitle={GeoRuggine (G47) - Manuale del Progettista},
+    pdfauthor={Gruppo G47 - Politecnico di Torino}
+}
+
+\lstdefinelanguage{Rust}{
+    keywords={pub, struct, enum, impl, fn, let, mut, const, async, await, match, if, else, loop, for, in, while, return, break, continue, use, mod, type, where, Self, self, Some, None, Ok, Err, true, false},
+    sensitive=true,
+    morecomment=[l]{//},
+    morecomment=[s]{/*}{*/},
+    morestring=[b]"
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    breaklines=true,
+    postbreak=\mbox{\textcolor{accent}{$\hookrightarrow$}\space},
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=b,
+    commentstyle=\color{commentgreen}\itshape,
+    keywordstyle=\color{accent}\bfseries,
+    literate=
+        {à}{{\`a}}1
+        {è}{{\`e}}1
+        {é}{{\'e}}1
+        {ì}{{\`i}}1
+        {ò}{{\`o}}1
+        {ù}{{\`u}}1
+        {À}{{\`A}}1
+        {È}{{\`E}}1
+        {×}{{$\times$}}1
+        {→}{{$\rightarrow$}}1
+        {↔}{{$\leftrightarrow$}}1
+        {↑}{{$\uparrow$}}1
+        {↓}{{$\downarrow$}}1
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textbf{GeoRuggine (G47)} --- Manuale del Progettista}
+\fancyhead[R]{\small Politecnico di Torino --- Programmazione di Sistema}
+\fancyfoot[C]{\thepage}
+\setlength{\headheight}{14pt}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+% FRONTESPIZIO
+% ---------------------------------------------------------------------------
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    {\scshape\Large Politecnico di Torino\par}
+    \vspace{0.3cm}
+    {\scshape\large Corso di Programmazione di Sistema\par}
+    \vspace{2.5cm}
+    \rule{\linewidth}{0.6mm}\\[0.4cm]
+    {\huge\bfseries GeoRuggine --- Gruppo G47\par}
+    \vspace{0.3cm}
+    {\Large\bfseries Manuale del Progettista\par}
+    \vspace{0.2cm}
+
+
+    \vfill
+    {\large Anno Accademico 2025/2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------------------
+% SEZIONE 1
+% ---------------------------------------------------------------------------
+\section{Introduzione e Requisiti di sistema}
+
+Il progetto \textbf{GeoRuggine} consiste nella realizzazione di un'applicazione client/server sviluppata in \textbf{Rust}, finalizzata alla gestione della geolocalizzazione e della comunicazione con una flotta di veicoli. La progettazione è guidata da una serie di \textbf{requisiti} \textbf{funzionali} e \textbf{requisiti}\textbf{ }\textbf{non} \textbf{funzionali} stabiliti dalla specifica del progetto
+\begin{itemize}[leftmargin=*]
+
+    \item \textbf{Gestione multi-utente}: ogni utente deve accedere al sistema attraverso una fase di registrazione, nella quale vengono definiti un nome utente e una password, con garanzia di una sola sessione attiva per ciascun utente
+    
+    \item \textbf{Telemetria periodica}: la posizione di ciascun utente deve essere trasmessa al server ogni \textbf{30 secondi}
+    
+    \item \textbf{Stato utente}: il sistema deve gestire lo stato di ogni utente. Un utente può risultare \texttt{Sconnesso}, \texttt{Fermo} oppure \texttt{In movimento}. La transizione dallo stato \texttt{Fermo} allo stato \texttt{In movimento} deve avvenire quando viene rilevato un cambiamento delle coordinate. Il passaggio dallo stato \texttt{In movimento} allo stato \texttt{Fermo} deve avvenire quando, per almeno \textbf{180 secondi}, la posizione dell'utente non cambia
+
+    \item \textbf{Simulazione del movimento}: la simulazione del movimento dei veicoli avviene tramite lettura di un file \texttt{.csv} contenente una squenza di coordinate e tempi
+    
+    \item \textbf{Analisi}: il server deve essere in grado di analizzare il movimento compiuto da uno specifico utente. Le informazioni richieste riguardano il \textbf{tragitto percorso}, la \textbf{velocità media}, la durata commplessiva del \textbf{movimento} e delle \textbf{pause}. Tali dati devono poter essere calcolati su intervalli temporali programmabili, ovvero il \textbf{giorno} corrente, la \textbf{settimana} corrente e il \textbf{mese} corrente
+    
+    \item \textbf{Comunicazione}: il server deve poter inviare messaggi di testo sia in \textbf{broadcast} sia in modo \textbf{diretto} a un singolo utente. Allo stesso tempo, ogni utente deve poter inviare messaggi al server
+    
+    \item \textbf{Prestazioni}: l'applicazione deve scrivere su file di log il consumo di tempo CPU del server ogni \textbf{120 secondi}. E' inoltre richiesto di prestare attenzioni alle dimensioni dell'applicativo. L'applicazione deve essere eseguibili su almeno due piattaforme
+\end{itemize}
+\vspace{0.2cm}
+Le costanti temporali e di protocollo fondamentali sono raccolte in \texttt{src/models.rs} e \texttt{src/protocol.rs}:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l l l X}
+\toprule
+\textbf{Costante} & \textbf{Valore} & \textbf{Modulo} & \textbf{Ruolo Architetturale} \\
+\midrule
+\texttt{POSITION\_INTERVAL} & \texttt{30 s} & \texttt{models} & Intervallo tra due invii consecutivi di telemetria da parte del client. \\
+\addlinespace
+\texttt{STOP\_AFTER} & \texttt{180 s} & \texttt{models} & Soglia di isteresi a coordinate costanti per la transizione \texttt{Moving} $\rightarrow$ \texttt{Stopped}. \\
+\addlinespace
+\texttt{DISCONNECT\_AFTER} & \texttt{90 s} & \texttt{models} & Timeout d'inattività del server oltre il quale la sessione viene chiusa.\\
+\addlinespace
+\texttt{CPU\_INTERVAL} & \texttt{120 s} & \texttt{models} & Periodo di campionamento e scrittura su file dell'utilizzo di CPU da parte del server. \\
+\addlinespace
+\texttt{MAX\_MESSAGE\_CHARS} & \texttt{1000} & \texttt{models} & Lunghezza massima di un messaggio di testo. \\
+\addlinespace
+\texttt{MAX\_FRAME\_BYTES} & \texttt{16 Kb} & \texttt{protocol} & Dimensione massima di una singola riga JSON ricevuta o inviata su socket TCP. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+
+% ---------------------------------------------------------------------------
+% SEZIONE 2
+% ---------------------------------------------------------------------------
+\section{Architettura e Struttura }
+
+\subsection{Organizzazione Single-Package Multi-Target}
+Il progetto è strutturato in un \textbf{unico package Cargo} (\texttt{name = "georuggine"}, \texttt{edition = "2024"}, \texttt{rust-version = "1.88"}) che espone:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Un library crate} (\texttt{src/lib.rs}): racchiude l'intera logica di dominio, il protocollo di rete, il motore di persistenza SQLite, l'algoritmo di analisi geometrica, il simulatore CSV e i moduli delle due interfacce TUI.
+    \item \textbf{Due binary crate} (\texttt{src/bin/server.rs} e \texttt{src/bin/client.rs}): costituiscono gli entrypoint leggeri dei due eseguibili, responsabili del parsing degli argomenti CLI, dell'inizializzazione del runtime Tokio e dell'avvio coordinato tra motore di rete e interfaccia grafica.
+\end{enumerate}
+
+Questa scelta evita la complessità di un \textit{Cargo Workspace} multi-cartella pur garantendo tre vantaggi ingegneristici decisivi:
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Assenza totale di duplicazione}: client e server importano esattamente le stesse strutture dati (\texttt{Coordinates}, \texttt{VehicleStatus}, \texttt{Request}, \texttt{Reply}, \texttt{ServerMessage}) e le stesse funzioni di validazione dalla libreria interna, rendendo impossibili disallineamenti di protocollo tra i due eseguibili.
+    \item \textbf{Testabilità end-to-end}: i test d'integrazione in \texttt{tests/system.rs} possono istanziare nello stesso processo un \texttt{RunningServer} e più \texttt{RunningClient} reali come normali componenti della libreria.
+    \item \textbf{Incapsulamento}: i dettagli di presentazione delle TUI (\texttt{View}, \texttt{draw}) restano privati nei rispettivi moduli e vengono testati tramite unit test interni (\texttt{\#[cfg(test)]}).
+\end{itemize}
+
+\subsection{Moduli e Responsabilità}
+
+Di seguito è illustrata una mappa dei \textbf{moduli} utilizzata dall'applicazione indicando la \textbf{responsabilità} all'interno del sistema di ciascuno di esso.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Modulo} & \textbf{Responsabilità} \\
+\midrule
+\texttt{src/lib.rs} & \textbf{Entry point libreria:} esporta gli 8 moduli pubblici e definisce una tipologia di errore generico \\
+\addlinespace
+\texttt{src/models.rs} & \textbf{Modello di dominio}: gestione delle \textbf{coordinate}, \textbf{stato} dei veicoli, gestione del \textbf{movimento}, validazione di \textbf{username}, \textbf{password} e \textbf{messaggi}. \\
+\addlinespace
+\texttt{src/protocol.rs} & \textbf{Protocollo applicativo:} tipi serializzabili Serde (\texttt{Request}, \texttt{ClientCommand}, \texttt{Reply}, \texttt{ServerMessage}), lettore asincrono cancel-safe \texttt{JsonReader<R>} e funzione di invio \texttt{send\_json}. \\
+\addlinespace
+\texttt{src/scenario.rs} & \textbf{Simulazione dei percorsi:} parser e validatore degli \texttt{Scenari} e riproduttore temporizzato (\texttt{Player}) dotato di avvio, riavvio, pausa e ripresa. \\
+\addlinespace
+\texttt{src/storage.rs} & \textbf{Persistenza e sicurezza:} database con SQLite, schema delle tabelle (\texttt{users}, \texttt{sessions}, \texttt{positions}), hashing e verifica password con \textbf{Argon2id}. \\
+\addlinespace
+\texttt{src/analysis.rs} & \textbf{Motore analitico:} costruzione delle finestre di calendario (\texttt{TimeRange}, \texttt{Period}), validazione delle coppie di campioni, calcolo di \texttt{Report} e \texttt{Segment}. \\
+\addlinespace
+\texttt{src/server/mod.rs} & \textbf{Gestore centrale del server: }accettazione connessioni TCP (max 128), controllo concorrenza autenticazioni (max 4), gestione sessioni e messaggistica. \\
+\addlinespace
+\texttt{src/server/cpu.rs} & \textbf{Sottosistema prestazionale:} misura del tempo di CPU del processo e scrive periodicamente su file JSONL. \\
+\addlinespace
+\texttt{src/client/mod.rs} & \textbf{Motore del client}: gestione connessione TCP e scheduler di invio posizione. \\
+\addlinespace
+\texttt{src/ui/mod.rs} & TUI comune: gestione comune della \textbf{Terminal User Interface} con la quale \textbf{Server} e \textbf{Client} interagiscono. \\
+\addlinespace
+\texttt{src/ui/server.rs} & \textbf{Interfaccia server}: 4 schede \textit{Flotta}, \textit{Messaggi}, \textit{Analisi} ed \textit{Eventi}. \\
+\addlinespace
+\texttt{src/ui/client.rs} & \textbf{Interfaccia client}: 2 schede \textit{Veicolo} e \textit{Messaggi}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+
+
+% ---------------------------------------------------------------------------
+% SEZIONE 3
+% ---------------------------------------------------------------------------
+\section{Concorrenza e Comunicazione}
+
+\subsection{Worker Thread}
+Entrambi gli eseguibili utilizzano il runtime multi-thread di \textbf{Tokio} limitato esplicitamente a due worker thread:
+\begin{lstlisting}[language=Rust]
+#[tokio::main(worker_threads = 2)]
+async fn main() { ... }
+\end{lstlisting}
+Invece di allocare un thread del sistema operativo per ciascun socket TCP (approccio \textit{thread-per-connection}, soggetto a elevato consumo di memoria per gli stack dei thread e costi di \textit{context switch} nel kernel), Tokio multiplexa tutte le connessioni di rete, i canali interni e i timer sotto forma di task cooperativi leggeri (\textit{future}) schedulati sui 2 worker thread.
+
+\subsection{Pattern Actor}
+Un errore frequente nelle applicazioni concorrenti con interfaccia grafica consiste nel racchiudere lo stato globale in un \texttt{Arc<Mutex<>>} condiviso tra i task di rete e il ciclo di rendering della TUI. Tale approccio introduce contesa: se un task di rete o una query trattiene il mutex, il thread grafico si blocca e l'interfaccia utente diventa non responsive.
+
+In \textbf{GeoRuggine} è stato adottato il \textbf{pattern Actor}:
+\begin{itemize}[leftmargin=*]
+    \item Nel server, una singola istanza della struct \texttt{Server} (\texttt{src/server/mod.rs}) possiede in modo esclusivo la mappa dei client connessi (\texttt{peers: HashMap<u64, Peer>}) e lo stato della flotta (\texttt{snapshot: ServerSnapshot}).
+    \item Nel client, una singola istanza della struct \texttt{Client} (\texttt{src/client/mod.rs}) possiede in modo esclusivo il riproduttore dello scenario (\texttt{player: Option<Player>}), la mappa delle richieste in attesa di risposta (\texttt{pending: HashMap<u64, Pending>}) e lo stato locale (\texttt{snapshot: ClientSnapshot}).
+\end{itemize}
+
+L'attore centrale esegue un unico ciclo \texttt{loop \{ tokio::select! \{ ... \} \}} che processa sequenzialmente gli eventi in ingresso, aggiornando la propria memoria locale \textbf{senza bisogno di alcun mutex}.
+
+\subsection{Architettura dei canali asincroni}
+La comunicazione tra la TUI, l'attore centrale e i task di rete avviene esclusivamente per passaggio di messaggi attraverso tre primitive di sincronizzazione Tokio scelte in base alla tipologia del flusso di messaggi:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{\texttt{tokio::sync::mpsc} (Multi-Producer, Single-Consumer)}:
+    \begin{itemize}
+        \item \textit{TUI $\rightarrow$ Attore}: trasporta i comandi dell'utente (\texttt{ServerCommand} nel server, \texttt{ClientAction} nel client) con capacità limitata a 32 elementi. La TUI invia i comandi tramite \texttt{try\_send}: se il canale è saturo, non blocca mai il rendering ma mostra immediatamente un avviso all'utente.
+        \item \textit{Task Connessione TCP $\rightarrow$ Attore Server}: tutte le connessioni client inviano gli eventi di rete (\texttt{NetworkEvent::Request}, \texttt{NetworkEvent::Disconnected}, \texttt{NetworkEvent::Authenticated}) su una coda \texttt{mpsc} comune da 256 posizioni letta dall'attore \texttt{Server}.
+        \item \textit{Attore $\rightarrow$ Task Scrittura TCP}: ogni connessione possiede una coda \texttt{mpsc} dedicata da 64 messaggi per i pacchetti in uscita. Se un client lento non legge dal socket e riempie la coda, il server usa \texttt{try\_send}: in caso di coda piena, segnala la cancellazione della connessione (\texttt{peer.cancel.send\_replace(true)}) evitando che un singolo client lento blocchi l'intero server.
+    \end{itemize}
+
+    \item \textbf{\texttt{tokio::sync::watch} (Single-Producer, Multi-Consumer)}:
+    \begin{itemize}
+        \item \textit{Attore $\rightarrow$ TUI}: ad ogni modifica dello stato, l'attore invoca \texttt{self.state.send\_replace(self.snapshot.clone())}. La TUI attende su \texttt{updates.changed().await} nel proprio \texttt{tokio::select!} e clona l'ultimo snapshot disponibile con \texttt{borrow\_and\_update()}. Il vantaggio è che il canale \texttt{watch} conserva sempre e solo \textbf{l'ultima versione dello stato}, sovrascrivendo eventuali stati intermedi non ancora disegnati. In questo modo la TUI ridisegna il terminale solo quando c'è una reale variazione e non accumula mai ritardo.
+    \end{itemize}
+
+    \item \textbf{\texttt{tokio::sync::oneshot} (Single-Producer, Single-Consumer)}:
+    \begin{itemize}
+        \item Utilizzato per il comando di analisi \texttt{ServerCommand::Analyze \{ user\_id, range, reply \}}. Quando l'operatore preme \texttt{G} (giorno), \texttt{W} (settimana) o \texttt{N} (mese), la TUI crea una coppia \texttt{(reply, receiver) = oneshot::channel()}, invia \texttt{reply} dentro il comando e registra \texttt{receiver} in \texttt{view.pending\_report}. Un task in background interroga SQLite, calcola il \texttt{Report} e lo invia su \texttt{reply}, svegliando direttamente la TUI senza bloccare il ciclo principale del server.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Isolamento delle operazioni bloccanti (\texttt{spawn\_blocking})}
+Nei runtime asincroni cooperativi vige la regola fondamentale di \textbf{non eseguire mai operazioni bloccanti o CPU-intensive sui worker thread asincroni}, pena la \textit{starvation} dei timer e dei socket di rete.
+In \textbf{GeoRuggine} tutte le operazioni costose sono confinate nel thread pool bloccante dedicato di Tokio tramite \texttt{tokio::task::spawn\_blocking}:
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Hashing e verifica password con Argon2id}: l'algoritmo Argon2id è progettato per richiedere decine di millisecondi di calcolo CPU e megabyte di RAM. Sia \texttt{Store::register} sia \texttt{Store::authenticate} eseguono l'hashing dentro \texttt{spawn\_blocking}. Inoltre, il server limita a \texttt{MAX\_AUTH\_TASKS = 4} il numero massimo di autenticazioni simultanee: una quinta richiesta contemporanea riceve immediatamente un errore controllato, proteggendo il server da attacchi di saturazione della CPU.
+    \item \textbf{I/O Sincrono su SQLite}: la libreria C di SQLite effettua letture e scritture sincrone su file system. Il metodo \texttt{Store::run} sposta ogni transazione e query sul pool \texttt{spawn\_blocking}.
+    \item \textbf{Calcolo dei Report}: nel metodo \texttt{Store::report}, una volta estratti i campioni dalla tabella \texttt{positions}, lo statement SQLite e il lock sul database vengono rilasciati subito, e il calcolo matematico delle distanze viene eseguito in un secondo \texttt{spawn\_blocking} indipendente, così da non trattenere il mutex del database durante i calcoli matematici.
+\end{enumerate}
+
+\subsection{Gestione del Terminale e Thread di Input Crossterm}
+La lettura degli eventi da tastiera tramite \texttt{crossterm::event::read()} è una chiamata bloccante del sistema operativo. In \texttt{src/ui/mod.rs}, la struct \texttt{TerminalSession} gestisce l'intero ciclo di vita del terminale:
+\begin{itemize}[leftmargin=*]
+    \item Attiva la \textbf{Raw Mode} (\texttt{enable\_raw\_mode()}) e lo schermo alternativo (\texttt{EnterAlternateScreen}).
+    \item Installa un \textbf{Panic Hook} personalizzato (\texttt{std::panic::set\_hook}) che chiama \texttt{restore\_terminal()} prima di propagare un eventuale panic, garantendo che il terminale dell'utente non rimanga mai bloccato o con il cursore nascosto.
+    \item Avvia un \textbf{thread nativo del sistema operativo} (\texttt{std::thread::spawn}) che esegue \texttt{event::poll(Duration::from\_millis(100))} controllando un flag atomico \texttt{stop\_input: Arc<AtomicBool>}. Alla chiusura di \texttt{TerminalSession} (\texttt{impl Drop}), il flag viene impostato a \texttt{true}, viene eseguito il \texttt{join()} del thread di input e viene ripristinato il terminale originario.
+\end{itemize}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 4
+% ---------------------------------------------------------------------------
+\section{Protocollo Applicativo e Framing TCP}
+
+\subsection{Scelta del Trasporto TCP e Framing NDJSON}
+La comunicazione tra client e server utilizza il protocollo \textbf{TCP} con opzione \texttt{TCP\_NODELAY} abilitata (\texttt{socket.set\_nodelay(true)}) per disattivare l'algoritmo di Nagle e garantire l'invio immediato dei pacchetti JSON di piccole dimensioni.
+
+Poiché TCP fornisce un flusso continuo di byte (\textit{byte stream}) privo di confini di messaggio, una singola operazione di lettura dal socket può restituire:
+\begin{itemize}
+    \item un messaggio JSON spezzato a metà (\textbf{frammentazione});
+    \item più messaggi JSON concatenati nello stesso buffer (\textbf{coalescenza}).
+\end{itemize}
+
+Per delimitare i messaggi in modo semplice, leggibile e ispezionabile, è stato adottato lo standard \textbf{NDJSON} (\textit{Newline-Delimited JSON}): ogni frame è un singolo oggetto JSON compatto codificato in UTF-8 e terminato dal byte newline \texttt{'\textbackslash n'} (\texttt{0x0A}), con una dimensione massima rigida di \textbf{16 KiB} (\texttt{MAX\_FRAME\_BYTES = 16\,384} byte) a protezione contro allocazioni illimitate di memoria (attacchi DoS).
+
+\subsection{Specifica dei Messaggi Client $\leftrightarrow$ Server}
+Il protocollo in \texttt{src/protocol.rs} sfrutta la serializzazione tipizzata di \textbf{Serde} con tag interno (\texttt{\#[serde(tag = "type", rename\_all = "snake\_case")]}):
+
+\subsubsection*{1. Richieste dal Client al Server (\texttt{Request})}
+Ogni richiesta inviata dal client possiede un identificatore numerico progressivo \texttt{id: u64} e un comando \texttt{command: ClientCommand}:
+\begin{lstlisting}[language=Rust]
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Request {
+    pub id: u64,
+    pub command: ClientCommand,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ClientCommand {
+    Register { username: String, password: String },
+    Login { username: String, password: String },
+    Logout,
+    Position { sequence: u64, position: Coordinates },
+    Message { text: String },
+}
+\end{lstlisting}
+
+\noindent\textbf{Esempi di frame JSON trasmessi dal client:}
+\begin{lstlisting}
+{"id":1,"command":{"type":"register","username":"milano01","password":"password123"}}
+{"id":2,"command":{"type":"login","username":"milano01","password":"password123"}}
+{"id":3,"command":{"type":"position","sequence":1,"position":{"latitude":45.4642,"longitude":9.19}}}
+{"id":4,"command":{"type":"message","text":"Partenza effettuata"}}
+{"id":5,"command":{"type":"logout"}}
+\end{lstlisting}
+
+\subsubsection*{2. Messaggi dal Server al Client (\texttt{ServerMessage})}
+Sulla stessa connessione TCP bidirezionale il server invia sia risposte correlate all'\texttt{id} della richiesta (\texttt{ServerMessage::Response}), sia messaggi asincroni spontanei (\texttt{Chat} e \texttt{Notice}):
+
+\begin{lstlisting}[language=Rust]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Reply {
+    Registered,
+    LoggedIn { username: String },
+    LoggedOut,
+    PositionStored { status: VehicleStatus, at: DateTime<Utc> },
+    MessageReceived,
+    Error { message: String },
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ServerMessage {
+    Response { id: u64, result: Reply },
+    Chat { from: String, text: String, broadcast: bool, at: DateTime<Utc> },
+    Notice { text: String },
+}
+\end{lstlisting}
+
+\noindent\textbf{Esempi di frame JSON trasmessi dal server:}
+\begin{lstlisting}
+{"type":"response","id":2,"result":{"type":"logged_in","username":"milano01"}}
+{"type":"response","id":3,"result":{"type":"position_stored","status":"Stopped","at":"2026-10-14T14:55:00Z"}}
+{"type":"chat","from":"server","text":"Attenzione lavori in corso","broadcast":true,"at":"2026-10-14T14:56:12Z"}
+\end{lstlisting}
+
+\subsection{Lettura Asincrona Cancel-Safe: \texttt{JsonReader<R>}}
+Nelle funzioni di gestione del socket (\texttt{connection} nel server e \texttt{client\_connection} nel client), la lettura dalla rete avviene dentro un blocco \texttt{tokio::select!} in competizione con l'invio di pacchetti in uscita e con il canale di cancellazione:
+
+\begin{lstlisting}[language=Rust]
+pub struct JsonReader<R> {
+    reader: BufReader<R>,
+    partial: Vec<u8>,
+}
+\end{lstlisting}
+
+Se si utilizzasse una funzione non \textit{cancel-safe} dentro \texttt{tokio::select!}, qualora un altro ramo del \texttt{select!} venisse completato mentre una lettura TCP ha già consumato metà riga JSON dal socket, la future di lettura verrebbe distrutta (\textit{dropped}) e i byte letti nello stack locale andrebbero persi, corrompendo il flusso TCP.
+
+Il metodo \texttt{JsonReader::receive} garantisce la \textbf{Cancel-Safety} totale:
+\begin{enumerate}[leftmargin=*]
+    \item Ispettando il buffer interno tramite \texttt{self.reader.fill\_buf().await?}, cerca la posizione del primo byte \texttt{b'\textbackslash n'}.
+    \item Verifica preventivamente che \texttt{self.partial.len() + count <= MAX\_FRAME\_BYTES} (16 KiB); in caso contrario restituisce immediatamente un errore \texttt{InvalidData} (\textit{``Messaggio troppo grande''}).
+    \item Copia i byte letti dentro \texttt{self.partial} (che risiede nella struct \texttt{JsonReader}, \textbf{esterna} alla future di \texttt{receive}) e invoca \texttt{self.reader.consume(count)}.
+    \item Se non era ancora presente \texttt{'\textbackslash n'} e la future viene cancellata da \texttt{select!}, alla chiamata successiva \texttt{self.partial} contiene già tutti i byte ricevuti in precedenza e riprende la lettura dal punto esatto senza perdita di dati.
+    \item Se il socket raggiunge l'EOF (\texttt{available.is\_empty()}) mentre \texttt{self.partial} non è vuoto, segnala \texttt{UnexpectedEof} (\textit{``Messaggio incompleto''}).
+\end{enumerate}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 5
+% ---------------------------------------------------------------------------
+\section{Persistenza su SQLite e Sicurezza Crittografica}
+
+\subsection{Configurazione del Motore SQLite Incorporato}
+Il modulo \texttt{src/storage.rs} incapsula la connessione al database SQLite nella struct \texttt{Store(Arc<Mutex<Connection>>)}. All'apertura (\texttt{Store::open}), vengono eseguite le seguenti direttive SQL:
+
+\begin{lstlisting}[language=SQL]
+PRAGMA foreign_keys = ON;
+PRAGMA journal_mode = WAL;
+\end{lstlisting}
+
+\begin{itemize}[leftmargin=*]
+    \item \textbf{\texttt{PRAGMA foreign\_keys = ON}}: in SQLite i vincoli di chiave esterna sono disabilitati per impostazione predefinita; l'attivazione esplicita garantisce che non possano esistere sessioni o posizioni orfane di un utente valido.
+    \item \textbf{\texttt{PRAGMA journal\_mode = WAL} (\textit{Write-Ahead Logging})}: sostituisce il rollback journal classico con un log append-only, migliorando le prestazioni delle transazioni di inserimento delle coordinate e garantendo la resistenza alla corruzione in caso di crash.
+    \item \textbf{\texttt{busy\_timeout(5 s)}}: previene errori immediati \texttt{SQLITE\_BUSY} qualora il file sia momentaneamente bloccato.
+\end{itemize}
+
+\subsection{Schema Relazionale, Vincoli e Indici}
+Il database è composto da tre tabelle relazionali:
+
+\begin{lstlisting}[language=SQL]
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS positions (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    session_id INTEGER NOT NULL REFERENCES sessions(id),
+    sequence INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    UNIQUE(session_id, sequence)
+);
+
+CREATE INDEX IF NOT EXISTS positions_user_time ON positions(user_id, at);
+\end{lstlisting}
+
+\noindent\textbf{Scelte progettuali sullo schema:}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Sanificazione automatica delle sessioni al riavvio}: se il processo server viene terminato improvvisamente (\texttt{SIGKILL} o interruzione di corrente), le sessioni attive in quel momento restano con \texttt{ended\_at IS NULL}. All'apertura del database, \texttt{Store::open} esegue:
+\begin{lstlisting}[language=SQL]
+UPDATE sessions SET ended_at = ?1 WHERE ended_at IS NULL;
+\end{lstlisting}
+    garantendo che al riavvio tutte le vecchie sessioni siano chiuse e che tutti gli utenti risultino inizialmente \texttt{Sconnesso}.
+    \item \textbf{Idempotenza e integrità della sequenza (\texttt{UNIQUE(session\_id, sequence)})}: a livello applicativo e a livello di database viene impedito che all'interno della stessa sessione vengano registrati due campioni con il medesimo numero di sequenza.
+    \item \textbf{Indice B-Tree composito \texttt{positions\_user\_time(user\_id, at)}}: sia la query che recupera l'ultima posizione nota di ogni veicolo all'avvio del server (\texttt{ORDER BY at DESC, id DESC LIMIT 1}), sia la query di estrazione dei campioni per i report analitici (\texttt{WHERE user\_id = ?1 AND at >= ?2 AND at <= ?3 ORDER BY at, id}) sfruttano direttamente questo indice, evitando scansioni lineari (\textit{Full Table Scan}) della tabella \texttt{positions}.
+\end{enumerate}
+
+\subsection{Sicurezza delle Password con Argon2id e Prevenzione Attacchi}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Hashing Argon2id con Salt Crittografico}: durante \texttt{Store::register}, la password non viene mai salvata in chiaro. Viene generato un salt casuale a 128 bit tramite il generatore crittografico del sistema operativo (\texttt{SaltString::generate(\&mut OsRng)}) e viene calcolato l'hash con \textbf{Argon2id} (\texttt{Argon2::default().hash\_password(...)}), memorizzando nel campo \texttt{password\_hash} la stringa codificata in formato standard PHC (\texttt{\$argon2id\$v=19\$m=19456,t=2,p=1\$...}).
+    \item \textbf{Assenza di SQL Injection}: ogni comando SQL utilizza esclusivamente \textit{prepared statement} con binding posizionale dei parametri (\texttt{params![...]}).
+    \item \textbf{Prevenzione di Session Hijacking / Spoofing}: il comando \texttt{ClientCommand::Position} non contiene alcun campo \texttt{username} o \texttt{user\_id}. Il server ricava sempre l'identità del veicolo dalla struct \texttt{Session} associata al socket TCP dopo il superamento di \texttt{Login}.
+\end{itemize}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 6
+% ---------------------------------------------------------------------------
+\section{Gestione del Tempo, Simulazione CSV e Macchina a Stati}
+
+\subsection{Separazione tra Orologio Monotono e Orologio di Calendario}
+Il sistema distingue rigorosamente due domini temporali:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Dominio Operativo Monotono (\texttt{tokio::time::Instant})}: utilizzato per il timer di invio telemetria (30 s), per il calcolo della permanenza nella stessa coordinata in \texttt{MovementTracker} (180 s), per il timeout di silenzio dei client (90 s), per il timeout delle richieste client non confermate (15 s) e per il campionamento CPU (120 s). L'orologio monotono è garantito non decrescente dal sistema operativo, è immune a modifiche manuali dell'orologio o sincronizzazioni NTP, e consente di eseguire i test automatici in millisecondi tramite \texttt{tokio::time::pause()} e \texttt{tokio::time::advance()}.
+    \item \textbf{Dominio Storico di Calendario (\texttt{chrono::DateTime<Utc>})}: ogni campione salvato nel database riceve l'istante \texttt{Utc::now()} del server al momento della ricezione. In questo modo lo storico non dipende da eventuali orologi disallineati sui computer dei client. La conversione nel fuso orario locale (\texttt{chrono::Local}) avviene solo in fase di visualizzazione nella TUI e nel calcolo della mezzanotte locale per i report.
+\end{enumerate}
+
+\subsection{Macchina a Stati del Veicolo (\texttt{MovementTracker})}
+La determinazione dello stato operativo di ciascun veicolo è centralizzata sul server tramite la struct \texttt{MovementTracker} (\texttt{src/models.rs}):
+
+\begin{lstlisting}[language=Rust]
+pub struct MovementTracker {
+    pub position: Coordinates,
+    pub status: VehicleStatus,
+    last_change: Instant,
+}
+
+impl MovementTracker {
+    pub fn new(position: Coordinates, now: Instant) -> Self {
+        Self {
+            position,
+            status: VehicleStatus::Stopped,
+            last_change: now,
+        }
+    }
+
+    pub fn observe(&mut self, position: Coordinates, now: Instant) -> VehicleStatus {
+        if position != self.position {
+            self.status = VehicleStatus::Moving;
+            self.last_change = now;
+        } else if now.duration_since(self.last_change) >= STOP_AFTER {
+            self.status = VehicleStatus::Stopped;
+        }
+        self.position = position;
+        self.status
+    }
+}
+\end{lstlisting}
+
+\noindent\textbf{Proprietà formali della macchina a stati:}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Stato all'accesso}: al completamento del login e alla ricezione del primo campione, viene istanziato \texttt{MovementTracker::new(position, now)} con stato iniziale \textbf{\texttt{Stopped}} (\texttt{Fermo}).
+    \item \textbf{Transizione a \texttt{Moving} (\texttt{In movimento})}: non appena viene osservato un campione con coordinate diverse dal precedente (\texttt{position != self.position}), lo stato diventa immediatamente \texttt{Moving} e l'istante monotono \texttt{last\_change} viene aggiornato a \texttt{now}.
+    \item \textbf{Isteresi di 180 secondi per il ritorno a \texttt{Stopped} (\texttt{Fermo})}: se i campioni successivi riportano coordinate identiche a \texttt{self.position}, il veicolo rimane \texttt{Moving} finché \texttt{now.duration\_since(self.last\_change) < 180 s}. Al primo campione invariato ricevuto con $\Delta t \ge 180\text{ s}$, lo stato transisce a \texttt{Stopped}.
+    \item \textbf{Transizione a \texttt{Disconnected} (\texttt{Sconnesso})}: un timer sul server controlla ogni secondo tutti i peer connessi. Se un client autenticato non invia posizioni valide per \textbf{90 secondi} (\texttt{DISCONNECT\_AFTER}), o se un client apre il socket TCP senza autenticarsi entro 90 secondi, o se invia \texttt{Logout} / chiude il socket, il server chiude la sessione su SQLite e imposta lo stato a \texttt{Disconnected}. L'assenza di telemetria non viene quindi mai scambiata per un veicolo fermo.
+\end{itemize}
+
+\subsection{Riproduzione dello Scenario CSV (\texttt{Scenario} e \texttt{Player})}
+Nel modulo \texttt{src/scenario.rs}, \texttt{Scenario::parse} valida l'intestazione \texttt{secondi,latitudine,longitudine} (rimuovendo un eventuale BOM UTF-8 \texttt{\textbackslash u\{feff\}}), verifica che la prima riga parta da \texttt{0 s} e che i tempi siano strettamente crescenti.
+La ricerca della posizione all'istante \texttt{elapsed} avviene in tempo logaritmico $\mathcal{O}(\log N)$ tramite ricerca binaria:
+\begin{lstlisting}[language=Rust]
+pub fn position_at(&self, elapsed: Duration) -> Coordinates {
+    let index = self
+        .points
+        .partition_point(|p| p.seconds <= elapsed.as_secs());
+    self.points[index.saturating_sub(1)].position
+}
+\end{lstlisting}
+La struct \texttt{Player} mantiene il tempo accumulato \texttt{accumulated: Duration} e l'istante di avvio dell'ultimo spezzone \texttt{started: Option<Instant>}:
+\begin{itemize}[leftmargin=*]
+    \item Quando l'utente preme \textbf{\texttt{P}} (\texttt{toggle\_pause}), se il simulatore era in esecuzione salva il tempo trascorso in \texttt{accumulated} e imposta \texttt{started = None}; il metodo \texttt{elapsed()} restituisce così un valore costante e \texttt{position()} continua a fornire la coordinata in cui il veicolo si è fermato.
+    \item Nel frattempo, il timer a 30 secondi del client continua a inviare regolarmente campioni con quella coordinata, permettendo al server di rilevare i 180 secondi di immobilità senza far scattare il timeout di disconnessione di 90 secondi.
+\end{itemize}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 7
+% ---------------------------------------------------------------------------
+\section{Algoritmo di Analisi Geografica e Statistica}
+
+Il modulo \texttt{src/analysis.rs} implementa il calcolo delle statistiche di movimento per uno specifico utente su tre finestre temporali predefinite (\texttt{Period::Day}, \texttt{Period::Week} con inizio lunedì, \texttt{Period::Month}).
+
+\subsection{Definizione della Finestra Temporale e Query con Margine}
+Per ciascun periodo, \texttt{TimeRange::current} calcola la mezzanotte del giorno iniziale nel fuso orario locale del server (\texttt{chrono::Local::from\_local\_datetime(...).earliest()}) convertendola in UTC, e fissa l'estremo superiore a \texttt{Utc::now()}, producendo l'intervallo semiaperto $[T_{\text{start}}, T_{\text{end}})$.
+
+Se un veicolo ha inviato un campione $A$ poco prima di $T_{\text{start}}$ (es. alle \texttt{23:59:40}) e il campione successivo $B$ poco dopo $T_{\text{start}}$ (es. alle \texttt{00:00:10}), escludere $A$ dalla query SQL farebbe perdere i primi 10 secondi di movimento della giornata. Pertanto, \texttt{Store::report} interroga SQLite allargando la finestra di ricerca di un margine pari a $\texttt{DISCONNECT\_AFTER} = 90\text{ s}$ sia prima di $T_{\text{start}}$ sia dopo $T_{\text{end}}$:
+\begin{lstlisting}[language=SQL]
+SELECT session_id, sequence, at, latitude, longitude FROM positions
+WHERE user_id = ?1 AND at >= ?2 AND at <= ?3 ORDER BY at, id
+\end{lstlisting}
+dove $?2 = T_{\text{start}} - 90\,\text{s}$ e $?3 = T_{\text{end}} + 90\,\text{s}$.
+
+\subsection{Le 4 Condizioni di Validità di un Segmento}
+La funzione \texttt{Report::calculate} scorre tutte le coppie di campioni adiacenti $(A, B)$ tramite \texttt{samples.windows(2)}. Sia $\Delta t_{\text{ms}} = B.\text{at} - A.\text{at}$. La coppia $(A, B)$ costituisce un segmento valido se e solo se valgono simultaneamente:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Stessa sessione}: $A.\text{session\_id} == B.\text{session\_id}$ (nessun ponte artificiale tra un logout e il login successivo);
+    \item \textbf{Sequenza consecutiva}: $A.\text{sequence} + 1 == B.\text{sequence}$ (nessun ponte se un pacchetto intermedio è andato perso);
+    \item \textbf{Monotonicità temporale}: $\Delta t_{\text{ms}} > 0$;
+    \item \textbf{Continuità di telemetria}: $\Delta t_{\text{ms}} \le 90\,000\text{ ms}$ (\texttt{DISCONNECT\_AFTER}).
+\end{enumerate}
+
+\subsection{Ritaglio Proporzionale ai Confini e Interpolazione Sferica}
+Per ogni coppia valida $(A, B)$, il segmento viene intersecato con la finestra richiesta $[T_{\text{start}}, T_{\text{end}})$:
+\[
+    t_0 = \max(A.\text{at}, T_{\text{start}}), \qquad t_1 = \min(B.\text{at}, T_{\text{end}})
+\]
+Se $t_0 < t_1$, si calcolano le frazioni adimensionali di inizio e fine rispetto alla durata originaria del segmento:
+\[
+    f_{\text{start}} = \frac{t_0 - A.\text{at}}{\Delta t_{\text{ms}}} \in [0, 1], \qquad
+    f_{\text{end}} = \frac{t_1 - A.\text{at}}{\Delta t_{\text{ms}}} \in [0, 1]
+\]
+La durata del segmento ritagliato è $d_s = (t_1 - t_0) / 1000.0$ secondi, mentre la distanza attribuita alla finestra è scalata linearmente:
+\[
+    D_{\text{clip}} = D_{\text{Haversine}}(A.\text{pos}, B.\text{pos}) \cdot (f_{\text{end}} - f_{\text{start}})
+\]
+Le coordinate degli estremi ritagliati sono calcolate tramite \texttt{Coordinates::interpolate}, che gestisce anche l'eventuale attraversamento dell'antimeridiano ($\pm 180^\circ$) mediante aritmetica modulare euclidea (\texttt{rem\_euclid(360.0)}).
+
+\subsection{Formula di Haversine, Velocità Media e Tempo Senza Dati}
+La distanza ortodromica (\textit{great-circle distance}) tra due punti $(\phi_1, \lambda_1)$ e $(\phi_2, \lambda_2)$ sulla sfera terrestre di raggio medio $R = 6\,371\,008{,}8\text{ m}$ è calcolata in \texttt{Coordinates::distance\_m} con la formula di Haversine:
+\[
+    a = \sin^2\!\left(\frac{\Delta \phi}{2}\right) + \cos(\phi_1)\cos(\phi_2)\sin^2\!\left(\frac{\Delta \lambda}{2}\right), \qquad
+    D = 2 R \arcsin\!\left(\sqrt{\operatorname{clamp}(a, 0, 1)}\right)
+\]
+dove l'operazione $\operatorname{clamp}(a, 0.0, 1.0)$ protegge da eventuali imprecisioni floating-point agli antipodi che porterebbero $a > 1$, evitando che $\arcsin$ restituisca \texttt{NaN}.
+
+\begin{itemize}[leftmargin=*]
+    \item Se $A.\text{pos} \neq B.\text{pos}$, il segmento è classificato come \textbf{movimento}: $\text{movement\_seconds} \mathrel{+}= d_s$ e $\text{distance\_m} \mathrel{+}= D_{\text{clip}}$.
+    \item Se $A.\text{pos} == B.\text{pos}$, il segmento è classificato come \textbf{pausa}: $\text{pause\_seconds} \mathrel{+}= d_s$.
+    \item Il \textbf{tempo senza dati} è ricavato per differenza rispetto all'ampiezza totale della finestra richiesta:
+    \[
+        \text{unknown\_seconds} = \max\!\left(0.0,\; \frac{T_{\text{end}} - T_{\text{start}}}{1000.0} - \text{movement\_seconds} - \text{pause\_seconds}\right)
+    \]
+    \item La \textbf{velocità media in movimento} (espressa in km/h) esclude le pause e i periodi senza dati dal denominatore:
+    \[
+        v_{\text{media}} = \begin{cases}
+            \dfrac{\text{distance\_m}}{\text{movement\_seconds}} \times 3{,}6 & \text{se } \text{movement\_seconds} > 0 \\[8pt]
+            \text{None (\textit{non applicabile})} & \text{se } \text{movement\_seconds} = 0
+        \end{cases}
+    \]
+\end{itemize}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 8
+% ---------------------------------------------------------------------------
+\section{Monitoraggio del Tempo CPU e Ottimizzazioni di Compilazione}
+
+\subsection{Architettura del Logger CPU (\texttt{src/server/cpu.rs})}
+Per soddisfare il requisito della registrazione periodica delle prestazioni ogni \textbf{120 secondi}, il modulo \texttt{server::cpu} utilizza il crate multipiattaforma \texttt{cpu-time} (\texttt{ProcessTime}), che interroga direttamente le primitive del sistema operativo (\texttt{GetProcessTimes} su Windows, \texttt{clock\_gettime(CLOCK\_PROCESS\_CPUTIME\_ID)} / \texttt{getrusage} su Unix/macOS) per ottenere la somma del tempo CPU \textit{User} + \textit{Kernel} consumato da tutti i thread del processo server.
+
+Ad ogni scadenza del timer \texttt{cpu\_tick} (120 s), \texttt{CpuLogger::sample} calcola:
+\[
+    \Delta t_{\text{wall}} = t_{\text{now}} - t_{\text{prev\_wall}}, \qquad
+    \Delta t_{\text{cpu}} = \text{cpu}_{\text{now}} - \text{cpu}_{\text{prev}}
+\]
+\[
+    \text{cpu\_percent\_one\_core} = \frac{\Delta t_{\text{cpu}}}{\Delta t_{\text{wall}}} \times 100.0
+\]
+e scrive immediatamente una riga JSON nel file di log eseguendo \texttt{self.file.flush().await?} per garantire la persistenza immediata su disco.
+
+\subsection{Ottimizzazione dei Binari in \texttt{Cargo.toml}}
+Per minimizzare l'impronta su disco degli eseguibili prodotti, il profilo di rilascio in \texttt{Cargo.toml} applica quattro direttive al backend LLVM:
+
+\begin{lstlisting}
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true
+\end{lstlisting}
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{\texttt{opt-level = "s"}}: istruisce l'ottimizzatore a privilegiare la compattezza del codice macchina rispetto allo srotolamento aggressivo dei cicli (\textit{loop unrolling}), migliorando l'utilizzo della cache istruzioni L1 della CPU.
+    \item \textbf{\texttt{lto = "thin"}} (\textit{Thin Link-Time Optimization}): abilita l'ottimizzazione inter-modulare in fase di linking su tutto il grafo delle dipendenze, permettendo al linker di eliminare ogni funzione di libreria non effettivamente invocata (\textit{dead-code stripping}).
+    \item \textbf{\texttt{codegen-units = 1}}: disabilita il partizionamento parallelo del crate in più unità di generazione codice, offrendo a LLVM visibilità globale sull'intero crate per massimizzare la riduzione delle dimensioni.
+    \item \textbf{\texttt{strip = true}}: rimuove automaticamente le tabelle dei simboli e le sezioni DWARF/PDB dall'eseguibile finale.
+\end{enumerate}
+
+---
+
+% ---------------------------------------------------------------------------
+% SEZIONE 9
+% ---------------------------------------------------------------------------
+\section{Valutazione Critica, Scelte di Progetto e Possibili Estensioni}
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Paginazione della TUI Server su grandi moli di dati}: un veicolo connesso per un intero mese produce circa $86\,400$ campioni. In \texttt{src/ui/server.rs} (\texttt{draw\_report}), la tabella non formatta mai l'intero vettore ad ogni frame, ma calcola la pagina corrente di 100 righe (\texttt{let page\_start = selected / 100 * 100; ... .skip(page\_start).take(100)}), mantenendo costante ($\mathcal{O}(1)$) il costo di rendering grafico indipendentemente dalla lunghezza dello storico.
+    \item \textbf{Granularità di campionamento a 30 s}: la ricostruzione del percorso si basa sui campioni ricevuti ogni 30 secondi; eventuali deviazioni compiute interamente all'interno di una finestra di 30 s con ritorno al punto di partenza non sono osservabili dal server.
+    \item \textbf{Trasporto TCP e possibili evoluzioni}: nell'ambito didattico locale il protocollo opera su TCP diretto senza cifratura di canale (mentre le password nel DB sono protette con Argon2id). Grazie all'astrazione generica \texttt{JsonReader<R: AsyncRead + Unpin>} e \texttt{send\_json<W: AsyncWrite + Unpin>}, l'introduzione futura di TLS (tramite \texttt{tokio-rustls}) richiederebbe unicamente di avvolgere il \texttt{TcpStream} in un \texttt{TlsStream} senza modificare una sola riga del parser di protocollo o della logica applicativa.
+\end{enumerate}
+
+\end{document}
+
