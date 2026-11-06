@@ -18,7 +18,7 @@ async fn run() -> Result<()> {
             "--scenario" => {
                 scenario_path = Some(args.next().ok_or("Manca percorso dopo --scenario")?)
             }
-            "--help" | "-h" => {
+            "--help" => {
                 println!(
                     "GeoRuggine client\n\nUso: client [--server HOST:PORTA] [--scenario FILE.csv]\n\nDefault: 127.0.0.1:7878. Il file può essere caricato anche dalla TUI (F).\nC: registra, A: login, ?: aiuto, Q: uscita. Richiede terminale interattivo."
                 );
