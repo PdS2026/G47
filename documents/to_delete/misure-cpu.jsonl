@@ -1,4 +1,0 @@
-{"timestamp":"2026-10-14T14:53:03.193276+00:00","process_id":46602,"wall_seconds":120.009512416,"cpu_total_seconds":0.068151,"cpu_interval_seconds":0.068151,"cpu_percent_one_core":0.05678799840779448,"connected_clients":0}
-{"timestamp":"2026-10-14T14:55:03.191954+00:00","process_id":46602,"wall_seconds":119.999886084,"cpu_total_seconds":0.218373,"cpu_interval_seconds":0.150222,"cpu_percent_one_core":0.12518511883823333,"connected_clients":2}
-{"timestamp":"2026-10-14T14:57:03.190723+00:00","process_id":46602,"wall_seconds":119.999976166,"cpu_total_seconds":0.272996,"cpu_interval_seconds":0.054623,"cpu_percent_one_core":0.04551917570753362,"connected_clients":2}
-{"timestamp":"2026-10-14T14:59:03.190008+00:00","process_id":46602,"wall_seconds":120.000493209,"cpu_total_seconds":0.338828,"cpu_interval_seconds":0.065832,"cpu_percent_one_core":0.05485977452221223,"connected_clients":2}

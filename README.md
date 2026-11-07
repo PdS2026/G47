@@ -4,9 +4,9 @@ Progetto universitario in Rust per simulare e monitorare una flotta di veicoli.
 Server e client sono due eseguibili con interfaccia terminale **Ratatui**.
 
 ### Documentazione di progetto
-- **Manuale Utente**: [Markdown](documents/deliverables/Manuale_Utente.md) | [LaTeX](documents/deliverables/Manuale_Utente.tex) — installazione, avvio e guida completa alle interfacce TUI di client e server.
-- **Manuale del Progettista**: [Markdown](documents/deliverables/Manuale_Progettista.md) | [LaTeX](documents/deliverables/Manuale_Progettista.tex) — architettura interna, protocollo TCP/JSON, persistenza SQLite, macchina a stati e algoritmo di analisi.
-- **Test e Benchmark**: [Markdown](documents/deliverables/Test_e_Benchmark.md) | [LaTeX](documents/deliverables/Test_e_Benchmark.tex) — catalogo dei 17 test automatici, dimensioni dei binari e misure del tempo CPU su macOS e Windows.
+- **Manuale Utente**: [LaTeX](documents/deliverables/Manuale_Utente.tex) — installazione, avvio e guida completa alle interfacce TUI di client e server.
+- **Manuale del Progettista**: [LaTeX](documents/deliverables/Manuale_Progettista.tex) — architettura interna, protocollo TCP/JSON, persistenza SQLite, macchina a stati e algoritmo di analisi.
+- **Test e Benchmark**: [LaTeX](documents/deliverables/Test_e_Benchmark.tex) — catalogo dei 17 test automatici, dimensioni dei binari e misure del tempo CPU su macOS e Windows.
 
 ## Compilazione
 
@@ -89,9 +89,9 @@ non vengono ritrasmesse automaticamente.
 | ↑ / ↓ | Seleziona utente oppure scorri |
 | M | Messaggio all'utente selezionato e connesso |
 | B | Broadcast agli utenti connessi |
-| G / W / N / I | Analisi del giorno / settimana / mese corrente o intervallo di date personalizzato |
+| G / W / N / I | Analisi del giorno / settimana / mese corrente / intervallo di date personalizzato |
 | V | Alterna coordinate del tragitto e intervalli di movimento/pausa |
-| ? / F1 | Aiuto |
+| ? | Aiuto |
 | Q / Ctrl+C | Arresto del server |
 
 Per un'analisi, selezionare prima l'utente nella flotta. Le statistiche si

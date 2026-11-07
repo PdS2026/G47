@@ -18,6 +18,7 @@
 \usepackage{amssymb}
 \usepackage{fancyhdr}
 \usepackage{hyperref}
+\usepackage{xltabular}
 
 \definecolor{codebg}{RGB}{246,248,250}
 \definecolor{codeframe}{RGB}{208,215,222}
@@ -96,7 +97,7 @@
     \rule{\linewidth}{0.6mm}\\[0.4cm]
     {\huge\bfseries GeoRuggine --- Gruppo G47\par}
     \vspace{0.3cm}
-    {\Large\bfseries Test e Benchmark Adottati\par}
+    {\Large\bfseries Test e Benchmark\par}
     \vspace{0.2cm}
     \rule{\linewidth}{0.6mm}
 
@@ -113,15 +114,15 @@
         \textbf{Nello Antonio Valentino}\\
         {\small Matricola: \texttt{s359977}}\\[0.45cm]
         \textbf{Riccardo Ranazzi}\\
-        {\small Matricola: \texttt{s100002}}
+        {\small Matricola: \texttt{s359331}}
     \end{minipage}%
     \hfill
     \begin{minipage}[t]{0.45\textwidth}
         \centering
         \textbf{Matilde Zoccolillo}\\
-        {\small Matricola: \texttt{s100003}}\\[0.45cm]
+        {\small Matricola: \texttt{s355073}}\\[0.45cm]
         \textbf{Alessio Schiavone}\\
-        {\small Matricola: \texttt{s100004}}
+        {\small Matricola: \texttt{s360107}}
     \end{minipage}
 
     \vfill
@@ -134,11 +135,11 @@
 % ---------------------------------------------------------------------------
 % SEZIONE 1
 % ---------------------------------------------------------------------------
-\section{Strategia di Verifica Automatica}
+\section{Strategia di verifica}
 
 Il progetto \textbf{GeoRuggine} include una suite di \textbf{17 test automatici} progettata per verificare la logica di dominio, il protocollo di rete, la persistenza su database SQLite e le interfacce TUI.
 
-\subsection{Organizzazione dei Test}
+\subsection{Organizzazione dei test}
 I test sono suddivisi in due livelli complementari:
 \begin{enumerate}[leftmargin=*]
     \item \textbf{Unit Test (\texttt{src/*.rs}, 13 test)}: inseriti direttamente nei singoli moduli tramite l'attributo \texttt{\#[cfg(test)]}. Permettono di verificare in isolamento le singole componenti (calcolo delle distanze, macchina a stati, parser CSV, protocollo JSON, database SQLite in memoria e rendering grafico su \texttt{TestBackend}). Essendo compilati solo durante l'esecuzione di \texttt{cargo test}, non aumentano la dimensione degli eseguibili di rilascio.
@@ -152,19 +153,26 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 \end{lstlisting}
 
-\subsection{Gestione dei Timer nei Test (\texttt{tokio::time::pause})}
+\subsection{Gestione dei timer nei test }
 Poiché il sistema utilizza intervalli temporali di diversi minuti (invio posizione ogni \textbf{30 s}, timeout di disconnessione a \textbf{90 s}, log CPU ogni \textbf{120 s} e soglia di sosta di \textbf{180 s}), attendere il tempo reale renderebbe i test troppo lenti.
 Grazie all'uso dell'orologio monotono \texttt{tokio::time::Instant}, nei test viene attivato il controllo manuale del tempo (\texttt{tokio::time::pause()}) e l'orologio viene fatto avanzare istantaneamente con \texttt{tokio::time::advance(...)}, verificando i passaggi di stato al secondo esatto in pochi millisecondi.
 
-\subsection{Riepilogo Completo dei 17 Test}
-\begin{center}
-\begin{tabularx}{\textwidth}{l l X}
+\subsection{Riepilogo dei test}
+\begin{xltabular}{\textwidth}{l l X}
 \toprule
-\textbf{Modulo / File} & \textbf{Nome del Test} & \textbf{Obiettivo della Verifica} \\
+\textbf{Modulo} & \textbf{Test} & \textbf{Obiettivo} \\
 \midrule
+\endfirsthead
+\toprule
+\textbf{Modulo} & \textbf{Test} & \textbf{Obiettivo} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
 \texttt{src/models.rs} & \texttt{coordinates\_and\_distance} & Validazione coordinate e calcolo distanza di Haversine. \\
 \addlinespace
 \texttt{src/models.rs} & \texttt{stop\_requires\_exactly\_three\_...} & Transizione \texttt{Moving} $\rightarrow$ \texttt{Stopped} a 180 s esatti. \\
+\addlinespace
 \addlinespace
 \texttt{src/protocol.rs} & \texttt{fragmented\_coalesced\_and\_...} & Lettura di messaggi JSON spezzati, uniti o interrotti da timeout. \\
 \addlinespace
@@ -195,20 +203,19 @@ Grazie all'uso dell'orologio monotono \texttt{tokio::time::Instant}, nei test vi
 \texttt{tests/system.rs} & \texttt{real\_client\_sends\_every\_thirty\_...} & Invio ogni 30 s anche in pausa e scrittura del log CPU a 120 s. \\
 \addlinespace
 \texttt{tests/system.rs} & \texttt{authenticated\_but\_silent\_client\_...} & Disconnessione automatica dopo 90 s di inattività. \\
-\bottomrule
-\end{tabularx}
-\end{center}
+\end{xltabular}
+
 
 \newpage
 
 % ---------------------------------------------------------------------------
 % SEZIONE 2
 % ---------------------------------------------------------------------------
-\section{Esempi di Test Adottati}
+\section{Esempi di test}
 
 Di seguito sono riportati quattro esempi rappresentativi estratti dal codice sorgente.
 
-\subsection{Esempio 1: Macchina a stati e soglia dei 180 secondi (\texttt{src/models.rs})}
+\subsection{Esempio 1: macchina a stati e soglia dei 180 secondi (\texttt{src/models.rs})}
 Questo test verifica che un veicolo in movimento rimanga nello stato \texttt{Moving} fino a 179 secondi di coordinate costanti e passi allo stato \texttt{Stopped} esattamente al raggiungimento dei \textbf{180 secondi}, oltre a verificare che un nuovo spostamento azzeri il timer di sosta:
 
 \begin{lstlisting}[language=Rust]
@@ -232,7 +239,7 @@ async fn stop_requires_exactly_three_minutes_and_movement_resets_timer() {
 }
 \end{lstlisting}
 
-\subsection{Esempio 2: Lettura TCP frammentata e interrotta (\texttt{src/protocol.rs})}
+\subsection{Esempio 2: lettura TCP frammentata e interrotta (\texttt{src/protocol.rs})}
 Questo test simula un canale di rete in cui il primo messaggio JSON arriva spezzato a metà e la lettura viene interrotta da un timeout (come accade quando un altro ramo di \texttt{tokio::select!} si completa prima), seguito dal resto del primo messaggio concatenato al secondo:
 
 \begin{lstlisting}[language=Rust]
@@ -261,7 +268,7 @@ async fn fragmented_coalesced_and_cancelled_reads() {
 }
 \end{lstlisting}
 
-\subsection{Esempio 3: Analisi del percorso e ritaglio dell'intervallo (\texttt{src/analysis.rs})}
+\subsection{Esempio 3: analisi del percorso e ritaglio dell'intervallo (\texttt{src/analysis.rs})}
 Questo test costruisce un tragitto composto da un tratto in movimento ($0\text{--}30\text{ s}$), una pausa a coordinate costanti ($30\text{--}60\text{ s}$) e un secondo tratto in movimento ($60\text{--}90\text{ s}$), chiedendo poi l'analisi sulla finestra ritagliata $[15\text{ s}, 75\text{ s})$:
 
 \begin{lstlisting}[language=Rust]
@@ -284,7 +291,7 @@ fn known_route_pause_and_clipped_boundaries() {
 }
 \end{lstlisting}
 
-\subsection{Esempio 4: Test d'integrazione Client/Server (\texttt{tests/system.rs})}
+\subsection{Esempio 4: test d'integrazione Client/Server (\texttt{tests/system.rs})}
 Il test \texttt{real\_client\_sends\_every\_thirty\_seconds\_even\_when\_paused\_and\_cpu\_logs\_at\_120} avvia un \texttt{RunningServer} e un \texttt{RunningClient} completi e verifica in sequenza:
 \begin{enumerate}[leftmargin=*]
     \item che al login venga inviata subito la posizione iniziale (\texttt{Stopped}) e che dopo 30 secondi dall'avvio dello scenario lo stato passi a \texttt{Moving};
@@ -297,11 +304,11 @@ Il test \texttt{real\_client\_sends\_every\_thirty\_seconds\_even\_when\_paused\
 % ---------------------------------------------------------------------------
 % SEZIONE 3
 % ---------------------------------------------------------------------------
-\section{Benchmark del Consumo di Tempo CPU del Server}
+\section{Benchmark CPU Server}
 
 Ogni \textbf{120 secondi} il server scrive nel file \texttt{logs/server-cpu.jsonl} una riga JSON contenente l'intervallo di tempo reale trascorso (\texttt{wall\_seconds}), il tempo di CPU totale dall'avvio (\texttt{cpu\_total\_seconds}), il tempo di CPU consumato negli ultimi 2 minuti (\texttt{cpu\_interval\_seconds}), la percentuale di utilizzo su singolo core (\texttt{cpu\_percent\_one\_core}) e il numero di client connessi (\texttt{connected\_clients}).
 
-\subsection{Misure Rilevate su Windows 11 (\texttt{x86\_64})}
+\subsection{Misure rilevate su Windows 11 (\texttt{x86\_64})}
 La tabella seguente riporta i campioni registrati su piattaforma \textbf{Windows 11} (\texttt{rustc 1.94.0}, compilazione \texttt{--release}) in tre condizioni di carico: server a riposo ($0$ client), server con $1$ client attivo e server con $2$ client attivi:
 
 \begin{center}
@@ -324,7 +331,7 @@ La tabella seguente riporta i campioni registrati su piattaforma \textbf{Windows
 \end{tabular}
 \end{center}
 
-\subsection{Estratto del File di Log (\texttt{logs/server-cpu.jsonl})}
+\subsection{Estratto del file di Log (\texttt{logs/server-cpu.jsonl})}
 \begin{lstlisting}
 {"timestamp":"2026-11-06T11:52:41.968873800+00:00","process_id":17844,"wall_seconds":120.0041651,"cpu_total_seconds":0.109375,"cpu_interval_seconds":0.109375,"cpu_percent_one_core":0.09114266984721517,"connected_clients":1}
 {"timestamp":"2026-11-06T11:54:41.977761200+00:00","process_id":17844,"wall_seconds":120.0088868,"cpu_total_seconds":0.1875,"cpu_interval_seconds":0.078125,"cpu_percent_one_core":0.06509934562612742,"connected_clients":1}
@@ -333,7 +340,7 @@ La tabella seguente riporta i campioni registrati su piattaforma \textbf{Windows
 {"timestamp":"2026-11-06T12:08:41.978107400+00:00","process_id":17844,"wall_seconds":120.001049,"cpu_total_seconds":1.046875,"cpu_interval_seconds":0.0625,"cpu_percent_one_core":0.052082878042174444,"connected_clients":2}
 \end{lstlisting}
 
-\subsection{Analisi dei Risultati}
+\subsection{Analisi dei risultati}
 \begin{itemize}[leftmargin=*]
     \item \textbf{Precisione dell'intervallo a 120 secondi}: il valore di \texttt{wall\_seconds} oscilla tra $119{,}99\text{ s}$ e $120{,}01\text{ s}$ (scarto inferiore a $10\text{ ms}$), confermando che l'esecuzione delle query SQLite e di Argon2id in \texttt{spawn\_blocking} non rallenta mai i timer di Tokio.
     \item \textbf{Basso consumo di CPU a regime}: con 2 client connessi che inviano posizioni ogni 30 secondi, il server consuma tra $0{,}06\text{ s}$ e $0{,}14\text{ s}$ di tempo CPU ogni 2 minuti, pari a circa lo \textbf{0,05\%--0,12\% di un singolo core}. Questo risultato è ottenuto grazie all'architettura basata su eventi: la TUI ridisegna il terminale solo quando arriva un aggiornamento sul canale \texttt{watch} o un input da tastiera, evitando cicli di attesa attiva.
@@ -343,7 +350,7 @@ La tabella seguente riporta i campioni registrati su piattaforma \textbf{Windows
 % ---------------------------------------------------------------------------
 % SEZIONE 4
 % ---------------------------------------------------------------------------
-\section{Dimensioni degli Eseguibili e Tempi di Esecuzione}
+\section{Dimensioni degli eseguibili e tempi di esecuzione}
 
 Compilando il progetto in modalità \texttt{release} (\texttt{cargo build --locked --release --bins}) con le ottimizzazioni configurate in \texttt{Cargo.toml} (\texttt{opt-level = "s"}, \texttt{lto = "thin"}, \texttt{codegen-units = 1}, \texttt{strip = true}), si ottengono le seguenti dimensioni:
 
