@@ -162,7 +162,7 @@ Il progetto \textbf{GeoRuggine} consiste nella realizzazione di un'applicazione 
 Il sistema è composto da due eseguibili distinti, entrambi dotati di un'interfaccia da terminale interattiva (\textbf{TUI}, \textit{Terminal User Interface}) basata su \textbf{Ratatui}:
 
 \begin{itemize}[leftmargin=*]
-    \item \textbf{Server (\texttt{server})}: rappresenta la centrale operativa. Accetta le connessioni TCP dei veicoli, gestisce la registrazione e l'accesso degli utenti, riceve le coordinate inviate ogni \textbf{30 secondi}, calcola lo stato di ciascun veicolo (\texttt{Sconnesso}, \texttt{Fermo}, \texttt{In movimento}), salva utenti e posizioni su un database \textbf{SQLite} locale, permette di inviare messaggi di testo diretti o in \textbf{broadcast}, calcola le statistiche di percorrenza (\textbf{giorno}, \textbf{settimana}, \textbf{mese}) e scrive su file di log il consumo di tempo CPU ogni \textbf{120 secondi}.
+    \item \textbf{Server (\texttt{server})}: rappresenta la centrale operativa. Accetta le connessioni TCP dei veicoli, gestisce la registrazione e l'accesso degli utenti, riceve le coordinate inviate ogni \textbf{30 secondi}, calcola lo stato di ciascun veicolo (\texttt{Sconnesso}, \texttt{Fermo}, \texttt{In movimento}), salva utenti e posizioni su un database \textbf{SQLite} locale, permette di inviare messaggi di testo diretti o in \textbf{broadcast}, calcola le statistiche di percorrenza (\textbf{giorno}, \textbf{settimana}, \textbf{mese} o \textbf{intervallo di date personalizzato}) e scrive su file di log il consumo di tempo CPU ogni \textbf{120 secondi}.
     \item \textbf{Client (\texttt{client})}: simula un singolo veicolo della flotta. Permette di caricare un percorso da un file \texttt{.csv}, registrare un nuovo account o effettuare il login, avviare o mettere in pausa la simulazione del movimento, trasmettere automaticamente la posizione ogni \textbf{30 secondi} e scambiare messaggi di testo con il server.
 \end{itemize}
 
@@ -455,6 +455,8 @@ L'interfaccia del server è organizzata in quattro schede selezionabili con \tex
 \addlinespace
 \texttt{N} & Sempre & Calcola l'analisi del \textbf{mese corrente} per l'utente selezionato. \\
 \addlinespace
+\texttt{I} & Sempre & Apre il modulo per inserire un \textbf{intervallo di date personalizzato} (\texttt{AAAA-MM-GG}, date incluse) su cui calcolare l'analisi dell'utente selezionato. \\
+\addlinespace
 \texttt{V} & Scheda Analisi & Alterna la tabella tra \textit{Tragitto campionato} e \textit{Intervalli osservati}. \\
 \addlinespace
 \texttt{?} & Sempre & Mostra o nasconde la finestra di aiuto. \\
@@ -513,7 +515,7 @@ Per verificare rapidamente tutte le funzionalità del progetto con due veicoli:
     \item Nei due client premere \textbf{\texttt{C}} per registrare due utenti diversi (es. \texttt{milano01} e \texttt{fermo01}) e poi \textbf{\texttt{A}} per effettuare il login.
     \item Premere \textbf{\texttt{S}} su entrambi i client: dopo 30 secondi, nella scheda \texttt{1 Flotta} del server \texttt{milano01} passa a \texttt{In movimento} mentre \texttt{fermo01} resta \texttt{Fermo}.
     \item Dal client premere \textbf{\texttt{M}} per inviare un messaggio al server; dal server usare \textbf{\texttt{M}} per rispondere al singolo veicolo e \textbf{\texttt{B}} per inviare un messaggio in broadcast a entrambi.
-    \item Sul server selezionare \texttt{milano01} e premere \textbf{\texttt{G}}, \textbf{\texttt{W}} o \textbf{\texttt{N}} per calcolare l'analisi del giorno, della settimana o del mese, usando \textbf{\texttt{V}} per alternare coordinate e intervalli di movimento/pausa.
+    \item Sul server selezionare \texttt{milano01} e premere \textbf{\texttt{G}}, \textbf{\texttt{W}}, \textbf{\texttt{N}} o \textbf{\texttt{I}} per calcolare l'analisi del giorno, della settimana, del mese o di un intervallo di date personalizzato, usando \textbf{\texttt{V}} per alternare coordinate e intervalli di movimento/pausa.
     \item Dopo 120 secondi dall'avvio, aprire la scheda \textbf{\texttt{4 Eventi}} del server (o il file \texttt{logs/demo-cpu.jsonl}) per verificare la registrazione del tempo di CPU.
 \end{enumerate}
 

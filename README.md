@@ -89,7 +89,7 @@ non vengono ritrasmesse automaticamente.
 | ↑ / ↓ | Seleziona utente oppure scorri |
 | M | Messaggio all'utente selezionato e connesso |
 | B | Broadcast agli utenti connessi |
-| G / W / N | Analisi del giorno / settimana / mese corrente |
+| G / W / N / I | Analisi del giorno / settimana / mese corrente o intervallo di date personalizzato |
 | V | Alterna coordinate del tragitto e intervalli di movimento/pausa |
 | ? / F1 | Aiuto |
 | Q / Ctrl+C | Arresto del server |

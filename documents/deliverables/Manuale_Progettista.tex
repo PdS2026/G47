@@ -147,7 +147,7 @@ Il progetto \textbf{GeoRuggine} consiste nella realizzazione di un'applicazione 
 
     \item \textbf{Simulazione del movimento}: la simulazione del movimento dei veicoli avviene tramite lettura di un file \texttt{.csv} contenente una sequenza di coordinate e tempi.
     
-    \item \textbf{Analisi}: il server deve essere in grado di analizzare il movimento compiuto da uno specifico utente. Le informazioni richieste riguardano il \textbf{tragitto percorso}, la \textbf{velocità media}, la durata complessiva del \textbf{movimento} e delle \textbf{pause}. Tali dati devono poter essere calcolati su intervalli temporali programmabili, ovvero il \textbf{giorno} corrente, la \textbf{settimana} corrente e il \textbf{mese} corrente.
+    \item \textbf{Analisi}: il server deve essere in grado di analizzare il movimento compiuto da uno specifico utente. Le informazioni richieste riguardano il \textbf{tragitto percorso}, la \textbf{velocità media}, la durata complessiva del \textbf{movimento} e delle \textbf{pause}. Tali dati devono poter essere calcolati su intervalli temporali programmabili, ovvero il \textbf{giorno} corrente, la \textbf{settimana} corrente, il \textbf{mese} corrente o un \textbf{intervallo di date personalizzato}.
     
     \item \textbf{Comunicazione}: il server deve poter inviare messaggi di testo sia in \textbf{broadcast} sia in modo \textbf{diretto} a un singolo utente. Allo stesso tempo, ogni utente deve poter inviare messaggi al server.
     
@@ -270,7 +270,7 @@ La comunicazione tra l'interfaccia grafica, l'attore centrale e i task di rete a
 
     \item \textbf{\texttt{tokio::sync::watch} (Single-Producer, Multi-Consumer)}: usato dall'attore per pubblicare lo stato aggiornato verso la TUI. A differenza di una coda normale, il canale \texttt{watch} conserva solo \textbf{l'ultimo stato pubblicato}, sovrascrivendo eventuali stati intermedi. In questo modo la TUI disegna sempre la fotografia più recente del sistema senza accumulare ritardo.
 
-    \item \textbf{\texttt{tokio::sync::oneshot} (Single-Producer, Single-Consumer)}: usato per la richiesta di \textbf{analisi} sul server. Quando l'utente richiede il report del giorno, della settimana o del mese, la TUI invia al server un canale monouso \texttt{oneshot} su cui riceverà il \texttt{Report} non appena il calcolo in background sarà terminato.
+    \item \textbf{\texttt{tokio::sync::oneshot} (Single-Producer, Single-Consumer)}: usato per la richiesta di \textbf{analisi} sul server. Quando l'utente richiede il report del giorno, della settimana, del mese o di un intervallo di date personalizzato, la TUI invia al server un canale monouso \texttt{oneshot} su cui riceverà il \texttt{Report} non appena il calcolo in background sarà terminato.
 \end{enumerate}
 
 \subsection{Operazioni bloccanti (\texttt{spawn\_blocking})}
@@ -496,10 +496,10 @@ La struct \texttt{Player} gestisce l'avanzamento del tempo dello scenario:
 % ---------------------------------------------------------------------------
 \section{Analisi del Movimento}
 
-Il modulo \texttt{src/analysis.rs} calcola le statistiche di movimento di un utente sui tre intervalli richiesti: \textbf{giorno} corrente (\texttt{Period::Day}), \textbf{settimana} corrente a partire dal lunedì (\texttt{Period::Week}) e \textbf{mese} corrente (\texttt{Period::Month}).
+Il modulo \texttt{src/analysis.rs} calcola le statistiche di movimento di un utente sia sui tre periodi correnti predefiniti --- \textbf{giorno} (\texttt{Period::Day}), \textbf{settimana} a partire dal lunedì (\texttt{Period::Week}) e \textbf{mese} (\texttt{Period::Month}) --- sia su un \textbf{intervallo di date personalizzato} (\texttt{AAAA-MM-GG}) inserito manualmente dall'operatore tramite il tasto \texttt{I}.
 
 \subsection{Finestra temporale e recupero dei campioni}
-Per il periodo scelto, \texttt{TimeRange::current} determina la mezzanotte iniziale nel fuso orario locale e l'istante attuale, definendo l'intervallo di analisi $[T_{\text{start}}, T_{\text{end}})$.
+Per il periodo scelto, \texttt{TimeRange::current} determina la mezzanotte iniziale nel fuso orario locale e l'istante attuale, mentre per le date personalizzate \texttt{TimeRange::dates} calcola l'intervallo dalla mezzanotte della data iniziale fino alla fine della data conclusiva (limitata all'istante attuale), definendo in entrambi i casi la finestra di analisi $[T_{\text{start}}, T_{\text{end}})$.
 
 Per non perdere un movimento iniziato poco prima della mezzanotte e concluso poco dopo, il metodo \texttt{Store::report} estrae dal database anche i campioni registrati fino a \textbf{90 secondi prima} di $T_{\text{start}}$ e fino a \textbf{90 secondi dopo} $T_{\text{end}}$:
 \begin{lstlisting}[language=SQL]

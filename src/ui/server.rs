@@ -20,10 +20,14 @@ use ratatui::{
 use std::sync::Arc;
 use tokio::sync::{mpsc, oneshot};
 
-const HELP: &str = "SERVER GEORUGGINE\n\n1 Flotta   2 Messaggi   3 Analisi   4 Eventi\nTab: schermata successiva\nFreccia su/giù: seleziona utente o scorri\nM: messaggio all'utente selezionato\nB: broadcast agli utenti connessi\n\nAnalisi dell'utente selezionato nella flotta:\nG: giorno corrente   W: settimana corrente\nN: mese corrente\nV: alterna percorso e dettaglio degli intervalli\n\nLe date seguono il fuso orario del server.\nLe statistiche sono stime dai campioni ogni 30 s.\nCPU: una misura su file ogni 120 secondi.\n\nQ o Ctrl+C: arresta server e chiude le sessioni";
+const HELP: &str = "SERVER GEORUGGINE\n\n1 Flotta   2 Messaggi   3 Analisi   4 Eventi\nTab: schermata successiva\nFreccia su/giù: seleziona utente o scorri\nM: messaggio all'utente selezionato\nB: broadcast agli utenti connessi\n\nAnalisi dell'utente selezionato nella flotta:\nG: giorno corrente   W: settimana corrente\nN: mese corrente     I: date personalizzate\nV: alterna percorso e dettaglio degli intervalli\n\nLe date seguono il fuso orario del server.\nLe statistiche sono stime dai campioni ogni 30 s.\nCPU: una misura su file ogni 120 secondi.\n\nQ o Ctrl+C: arresta server e chiude le sessioni";
 
+enum DialogKind {
+    Message(Option<i64>),
+    Range,
+}
 struct Dialog {
-    user_id: Option<i64>,
+    kind: DialogKind,
     form: Form,
 }
 type ReportReceiver = oneshot::Receiver<std::result::Result<Arc<Report>, String>>;
@@ -108,15 +112,20 @@ fn handle_key(
             FormResult::Cancel => {}
             FormResult::Continue => view.dialog = Some(dialog),
             FormResult::Submit => {
-                let text = dialog.form.fields[0].value.trim().to_string();
-                let result = validate_message(&text).and_then(|_| {
-                    commands
-                        .try_send(ServerCommand::Send {
-                            user_id: dialog.user_id,
-                            text,
+                let result = match dialog.kind {
+                    DialogKind::Message(user_id) => {
+                        let text = dialog.form.fields[0].value.trim().to_string();
+                        validate_message(&text).and_then(|_| {
+                            commands
+                                .try_send(ServerCommand::Send { user_id, text })
+                                .map_err(|_| "Server occupato: riprovare".to_string())
                         })
-                        .map_err(|_| "Server occupato: riprovare".to_string())
-                });
+                    }
+                    DialogKind::Range => {
+                        TimeRange::dates(&dialog.form.fields[0].value, &dialog.form.fields[1].value)
+                            .and_then(|range| analyze(view, snapshot, commands, range))
+                    }
+                };
                 if let Err(error) = result {
                     dialog.form.error = error;
                     view.dialog = Some(dialog);
@@ -148,7 +157,7 @@ fn handle_key(
             if let Some(user) = view.users.selected().and_then(|i| snapshot.users.get(i)) {
                 if user.connected {
                     view.dialog = Some(Dialog {
-                        user_id: Some(user.id),
+                        kind: DialogKind::Message(Some(user.id)),
                         form: Form::new(
                             format!("Messaggio a {}", user.username),
                             vec![Field::new("Testo", "", 1000)],
@@ -163,7 +172,7 @@ fn handle_key(
         }
         KeyCode::Char('b') => {
             view.dialog = Some(Dialog {
-                user_id: None,
+                kind: DialogKind::Message(None),
                 form: Form::new(
                     "Broadcast a tutti gli utenti connessi",
                     vec![Field::new("Testo", "", 1000)],
@@ -181,6 +190,19 @@ fn handle_key(
             {
                 view.notice = error;
             }
+        }
+        KeyCode::Char('i') => {
+            let date = Local::now().format("%Y-%m-%d").to_string();
+            view.dialog = Some(Dialog {
+                kind: DialogKind::Range,
+                form: Form::new(
+                    "Intervallo (date incluse, fuso del server)",
+                    vec![
+                        Field::new("Dal giorno AAAA-MM-GG", date.clone(), 10),
+                        Field::new("Al giorno AAAA-MM-GG", date, 10),
+                    ],
+                ),
+            });
         }
         KeyCode::Char('v') if view.tab == 2 => {
             view.show_segments = !view.show_segments;
@@ -316,7 +338,9 @@ fn draw(frame: &mut Frame, snapshot: &ServerSnapshot, view: &mut View, address: 
                 Row::new(["Utente", "Stato", "Coordinate", "Ultimo campione"])
                     .style(Style::default().fg(ACCENT)),
             )
-            .block(block("Flotta — ↑↓ seleziona | M messaggio | G/W/N analisi"))
+            .block(block(
+                "Flotta — ↑↓ seleziona | M messaggio | G/W/N/I analisi",
+            ))
             .row_highlight_style(Style::default().bg(Color::DarkGray).fg(Color::White))
             .highlight_symbol("› ");
             frame.render_stateful_widget(table, areas[2], &mut view.users);
@@ -359,7 +383,7 @@ fn draw(frame: &mut Frame, snapshot: &ServerSnapshot, view: &mut View, address: 
         Paragraph::new(vec![
             Line::raw(view.notice.clone()),
             Line::raw(
-                "Tab: schermata | M: diretto | B: broadcast | G/W/N: analisi | ?: aiuto | Q: esci",
+                "Tab: schermata | M: diretto | B: broadcast | G/W/N/I: analisi | ?: aiuto | Q: esci",
             ),
         ])
         .wrap(Wrap { trim: false }),
@@ -377,7 +401,7 @@ fn draw_report(frame: &mut Frame, area: ratatui::layout::Rect, view: &mut View) 
     let Some(report) = &view.report else {
         frame.render_widget(
             Paragraph::new(
-                "Selezionare un utente nella flotta, poi:\n\nG: giorno corrente\nW: settimana corrente (da lunedì)\nN: mese corrente\n\nLe analisi si aggiornano su richiesta.",
+                "Selezionare un utente nella flotta, poi:\n\nG: giorno corrente\nW: settimana corrente (da lunedì)\nN: mese corrente\nI: intervallo di date personalizzato\n\nLe analisi si aggiornano su richiesta.",
             )
             .block(block("Analisi del movimento"))
             .wrap(Wrap { trim: false }),
@@ -411,7 +435,7 @@ fn draw_report(frame: &mut Frame, area: ratatui::layout::Rect, view: &mut View) 
     );
     frame.render_widget(
         Paragraph::new(summary)
-            .block(block("Statistiche — G/W/N aggiorna periodo"))
+            .block(block("Statistiche — G/W/N/I aggiorna periodo"))
             .wrap(Wrap { trim: false }),
         parts[0],
     );

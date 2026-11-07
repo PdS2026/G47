@@ -33,7 +33,7 @@
 - **Funzionalità principali**:
   - Gestione multi-utente con registrazione, login e **sessione singola attiva** per account
   - Telemetria periodica da file `.csv` e calcolo automatico dello stato (`Sconnesso`, `Fermo`, `In movimento`)
-  - Messaggistica bidirezionale (**diretta** e **broadcast**) e Analisi storica (**Giorno**, **Settimana**, **Mese**)
+  - Messaggistica bidirezionale (**diretta** e **broadcast**) e Analisi storica (**Giorno**, **Settimana**, **Mese** o **Intervallo di date personalizzato**)
 - **Tabella Costanti (`src/models.rs` e `src/protocol.rs`)**:
   - `POSITION_INTERVAL = 30 s` (Invio coordinate client $\rightarrow$ server)
   - `STOP_AFTER = 180 s` (Soglia coordinate costanti per passare da `In movimento` a `Fermo`)
@@ -226,7 +226,7 @@
 
 ### SLIDE 10 — Algoritmo di Analisi del Movimento (`src/analysis.rs`)
 **Contenuto visivo sulla slide:**
-- **Finestre temporali**: Giorno (`G`), Settimana da lunedì (`W`), Mese (`N`) su $[T_{\text{start}}, T_{\text{end}})$ con query SQL estesa di $\pm 90\text{ s}$
+- **Finestre temporali programmabili**: Giorno (`G`), Settimana da lunedì (`W`), Mese (`N`) o Intervallo di date personalizzato (`I`, formato `AAAA-MM-GG`) su $[T_{\text{start}}, T_{\text{end}})$ con query SQL estesa di $\pm 90\text{ s}$
 - **4 Condizioni di validità per ogni coppia di campioni consecutivi $(A, B)$**:
   1. Stessa sessione (`A.session_id == B.session_id`)
   2. Sequenza consecutiva (`A.sequence + 1 == B.sequence`)
@@ -270,7 +270,7 @@
 > **[07:55 – 09:00 | SLIDE 10]**
 > **[Cambia alla Slide 10]**
 >
-> «Veniamo infine al motore di **analisi del movimento** nel modulo `src/analysis.rs`, che calcola le statistiche sul **giorno**, sulla **settimana** (a partire dal lunedì) e sul **mese** corrente.
+> «Veniamo infine al motore di **analisi del movimento** nel modulo `src/analysis.rs`, che calcola le statistiche sul **giorno**, sulla **settimana** (a partire dal lunedì), sul **mese** corrente oppure su un **intervallo di date personalizzato** (`AAAA-MM-GG`) inserito dall'operatore.
 > Per non perdere un movimento iniziato poco prima della mezzanotte e concluso poco dopo, la query SQL estrae anche i campioni registrati fino a **90 secondi prima** dell'inizio e **90 secondi dopo** la fine della finestra.
 >
 > **[Indica le 4 condizioni sulla Slide 10]**
@@ -299,7 +299,7 @@
   - Comandi rapidi: `F` (carica CSV), `C` (registra), `A` (login), `S` (avvia/riavvia), `P` (pausa/riprendi), `M` (messaggio), `L` (logout), `R` (riconnetti)
   - *(Inserire affiancato lo screenshot `client_veicolo.png`)*
 - **TUI Server (4 Schede: `1 Flotta`, `2 Messaggi`, `3 Analisi`, `4 Eventi`)**:
-  - Comandi rapidi: `M` (messaggio diretto), `B` (broadcast), `G`/`W`/`N` (analisi giorno/settimana/mese), `V` (alterna coordinate e intervalli osservati)
+  - Comandi rapidi: `M` (messaggio diretto), `B` (broadcast), `G`/`W`/`N`/`I` (analisi giorno/settimana/mese/date personalizzate), `V` (alterna coordinate e intervalli osservati)
   - *(Inserire affiancato lo screenshot `server_flotta.png` o `server_analisi.png`)*
 
 ### SLIDE 12 — Monitoraggio CPU e Ottimizzazione degli Eseguibili
@@ -339,7 +339,7 @@
 >
 > **[Indica le schermate Client e Server sulla Slide 11]**
 > - Nel **Client**, diviso nelle schede `1 Veicolo` e `2 Messaggi`, l'utente carica lo scenario CSV con **`F`**, si registra con **`C`**, accede con **`A`**, avvia il percorso con **`S`**, lo mette in pausa o lo riprende con **`P`** e invia messaggi al server con **`M`**.
-> - Nel **Server**, l'operatore dispone di quattro schede: nella scheda `1 Flotta` vede in tempo reale tutti i veicoli registrati con stato colorato e ultime coordinate; può inviare un messaggio diretto all'utente selezionato con **`M`** oppure un messaggio a tutti i veicoli connessi con **`B`**; premendo **`G`**, **`W`** o **`N`** calcola subito l'analisi del giorno, della settimana o del mese nella scheda `3 Analisi`, dove con il tasto **`V`** può alternare l'elenco delle singole coordinate e l'elenco degli intervalli di movimento e pausa.»
+> - Nel **Server**, l'operatore dispone di quattro schede: nella scheda `1 Flotta` vede in tempo reale tutti i veicoli registrati con stato colorato e ultime coordinate; può inviare un messaggio diretto all'utente selezionato con **`M`** oppure un messaggio a tutti i veicoli connessi con **`B`**; premendo **`G`**, **`W`**, **`N`** o **`I`** calcola subito l'analisi del giorno, della settimana, del mese o di un intervallo di date personalizzato nella scheda `3 Analisi`, dove con il tasto **`V`** può alternare l'elenco delle singole coordinate e l'elenco degli intervalli di movimento e pausa.»
 
 > **[10:05 – 11:10 | SLIDE 12]**
 > **[Cambia alla Slide 12]**
