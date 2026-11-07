@@ -379,7 +379,7 @@ impl Client {
 
     fn login_or_register(&mut self, username: String, password: String, registration: bool) {
         if !registration && self.player.is_none() {
-            self.snapshot.notice = "Caricare uno scenario CSV prima del login (F2)".into();
+            self.snapshot.notice = "Caricare uno scenario CSV prima del login (F)".into();
             return;
         }
         let command = if registration {

@@ -304,7 +304,6 @@ impl Server {
                 result,
             } => {
                 self.auth_tasks = self.auth_tasks.saturating_sub(1);
-                // Registration may have completed even if the requesting socket closed.
                 if registration
                     && let Ok(id) = &result
                     && !self.snapshot.users.iter().any(|u| u.id == *id)
@@ -422,7 +421,6 @@ impl Server {
                         match command {
                             ClientCommand::Logout => {
                                 self.respond(peer, id, Reply::LoggedOut);
-                                // Keep the socket alive so the client can log in again.
                                 self.peers.get_mut(&peer).unwrap().session = None;
                                 self.peers.get_mut(&peer).unwrap().connected_at = Instant::now();
                                 if let Err(error) = self.store.end_session(database_id).await {

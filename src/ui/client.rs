@@ -18,7 +18,7 @@ use ratatui::{
 };
 use tokio::sync::mpsc;
 
-const HELP: &str = "CLIENT GEORUGGINE\n\n1 Veicolo   2 Messaggi   Tab cambia schermata\nF2: carica scenario CSV (prima del login)\nF3: registra un nuovo account\nF4: accedi con username e password\nR: ricollegati se il server non è raggiungibile\n\nS: avvia o riavvia lo scenario dall'inizio\nP: metti in pausa o riprendi lo scenario\nM: scrivi un messaggio al server\nL: logout\nFreccia su/giù, PagSu/PagGiù: scorri messaggi\n\nLa posizione viene inviata ogni 30 secondi,\nanche durante le pause e alla fine del percorso.\nCaricare un altro scenario richiede il logout.\nLa disconnessione sospende la simulazione.\n\nQ o Ctrl+C: esci";
+const HELP: &str = "CLIENT GEORUGGINE\n\n1 Veicolo   2 Messaggi   Tab cambia schermata\nF: carica scenario CSV (prima del login)\nC: registra un nuovo account\nA: accedi con username e password\nR: ricollegati se il server non è raggiungibile\n\nS: avvia o riavvia lo scenario dall'inizio\nP: metti in pausa o riprendi lo scenario\nM: scrivi un messaggio al server\nL: logout\nFreccia su/giù: scorri messaggi\n\nLa posizione viene inviata ogni 30 secondi,\nanche durante le pause e alla fine del percorso.\nCaricare un altro scenario richiede il logout.\nLa disconnessione sospende la simulazione.\n\nQ o Ctrl+C: esci";
 
 enum DialogKind {
     Register,
@@ -152,7 +152,7 @@ fn handle_key(
             view.tab = 1;
             None
         }
-        KeyCode::F(2) | KeyCode::Char('f') if snapshot.username.is_none() && !snapshot.busy => {
+        KeyCode::Char('f') if snapshot.username.is_none() && !snapshot.busy => {
             let path = if snapshot.scenario_path.is_empty() {
                 "scenarios/milano.csv"
             } else {
@@ -167,7 +167,7 @@ fn handle_key(
             });
             None
         }
-        KeyCode::F(3) | KeyCode::Char('c') if snapshot.username.is_none() && !snapshot.busy => {
+        KeyCode::Char('c') if snapshot.username.is_none() && !snapshot.busy => {
             view.dialog = Some(Dialog {
                 kind: DialogKind::Register,
                 form: Form::new(
@@ -180,7 +180,7 @@ fn handle_key(
             });
             None
         }
-        KeyCode::F(4) | KeyCode::Char('a') if snapshot.username.is_none() && !snapshot.busy => {
+        KeyCode::Char('a') if snapshot.username.is_none() && !snapshot.busy => {
             view.dialog = Some(Dialog {
                 kind: DialogKind::Login,
                 form: Form::new(
@@ -207,14 +207,6 @@ fn handle_key(
         }
         KeyCode::Down => {
             view.scroll = view.scroll.saturating_sub(1);
-            None
-        }
-        KeyCode::PageUp => {
-            view.scroll = view.scroll.saturating_add(10).min(30_000);
-            None
-        }
-        KeyCode::PageDown => {
-            view.scroll = view.scroll.saturating_sub(10);
             None
         }
         _ => None,
@@ -261,7 +253,7 @@ fn draw(frame: &mut Frame, snapshot: &ClientSnapshot, view: &View, address: &str
     if view.tab == 0 {
         if snapshot.username.is_none() {
             let text = format!(
-                "Benvenuto in GeoRuggine\n\nF2 / F: carica un percorso CSV\nF3 / C: registra un account\nF4 / A: accedi\nR: collega nuovamente il client\n\nScenario: {}\n{}\n\nUsername e password vengono inseriti nei moduli della TUI.",
+                "Benvenuto in GeoRuggine\n\nF: carica un percorso CSV\nC: registra un account\nA: accedi\nR: collega nuovamente il client\n\nScenario: {}\n{}\n\nUsername e password vengono inseriti nei moduli della TUI.",
                 if snapshot.scenario_path.is_empty() {
                     "nessuno"
                 } else {
@@ -296,11 +288,27 @@ fn draw(frame: &mut Frame, snapshot: &ClientSnapshot, view: &View, address: &str
             let next = snapshot
                 .next_send_seconds
                 .map_or("—".into(), |seconds| format!("{seconds} s"));
-            frame.render_widget(Paragraph::new(format!("Utente: {}\nStato rilevato dal server: {status}\nPosizione simulata: {position}\nUltima conferma: {ack} | Prossimo invio: {next}", snapshot.username.as_deref().unwrap_or("")))
-                .block(block("Veicolo")).wrap(Wrap { trim: false }), parts[0]);
-            frame.render_widget(Paragraph::new(format!("File: {}\n{} — {} / {}\n\nS: avvia da inizio | P: pausa/riprendi\nM: messaggio al server | L: logout\n\nLe posizioni continuano a essere inviate durante le pause.", snapshot.scenario_path,
-                snapshot.scenario_label, duration(snapshot.elapsed_seconds as f64), duration(snapshot.duration_seconds as f64)))
-                .block(block("Simulazione")).wrap(Wrap { trim: false }), parts[1]);
+            frame.render_widget(
+                Paragraph::new(format!(
+                    "Utente: {}\nStato rilevato dal server: {status}\nPosizione simulata: {position}\nUltima conferma: {ack} | Prossimo invio: {next}",
+                    snapshot.username.as_deref().unwrap_or("")
+                ))
+                .block(block("Veicolo"))
+                .wrap(Wrap { trim: false }),
+                parts[0],
+            );
+            frame.render_widget(
+                Paragraph::new(format!(
+                    "File: {}\n{} — {} / {}\n\nS: avvia da inizio | P: pausa/riprendi\nM: messaggio al server | L: logout\n\nLe posizioni continuano a essere inviate durante le pause.",
+                    snapshot.scenario_path,
+                    snapshot.scenario_label,
+                    duration(snapshot.elapsed_seconds as f64),
+                    duration(snapshot.duration_seconds as f64)
+                ))
+                .block(block("Simulazione"))
+                .wrap(Wrap { trim: false }),
+                parts[1],
+            );
         }
     } else {
         history(
@@ -311,9 +319,16 @@ fn draw(frame: &mut Frame, snapshot: &ClientSnapshot, view: &View, address: &str
             view.scroll,
         );
     }
-    frame.render_widget(Paragraph::new(vec![Line::styled(view.notice.clone(), Style::default().fg(Color::Yellow)),
-        Line::raw("F2: scenario | F3: registra | F4: login | S/P: simulazione | M: messaggio | ?: aiuto | Q: esci")])
-        .wrap(Wrap { trim: false }), areas[3]);
+    frame.render_widget(
+        Paragraph::new(vec![
+            Line::styled(view.notice.clone(), Style::default().fg(Color::Yellow)),
+            Line::raw(
+                "F: scenario | C: registra | A: login | S/P: simulazione | M: messaggio | ?: aiuto | Q: esci",
+            ),
+        ])
+        .wrap(Wrap { trim: false }),
+        areas[3],
+    );
     if view.show_help {
         help(frame, HELP);
     }

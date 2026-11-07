@@ -1,0 +1,377 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{xltabular}
+
+\definecolor{codebg}{RGB}{246,248,250}
+\definecolor{codeframe}{RGB}{208,215,222}
+\definecolor{accent}{RGB}{0,102,153}
+\definecolor{commentgreen}{RGB}{34,139,34}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accent,
+    urlcolor=accent,
+    citecolor=accent,
+    pdftitle={GeoRuggine (G47) - Test e Benchmark},
+    pdfauthor={Gruppo G47 - Politecnico di Torino}
+}
+
+\lstdefinelanguage{Rust}{
+    keywords={pub, struct, enum, impl, fn, let, mut, const, async, await, match, if, else, loop, for, in, while, return, break, continue, use, mod, type, where, Self, self, Some, None, Ok, Err, true, false},
+    sensitive=true,
+    morecomment=[l]{//},
+    morecomment=[s]{/*}{*/},
+    morestring=[b]"
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    breaklines=true,
+    postbreak=\mbox{\textcolor{accent}{$\hookrightarrow$}\space},
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=b,
+    commentstyle=\color{commentgreen}\itshape,
+    keywordstyle=\color{accent}\bfseries,
+    literate=
+        {à}{{\`a}}1
+        {è}{{\`e}}1
+        {é}{{\'e}}1
+        {ì}{{\`i}}1
+        {ò}{{\`o}}1
+        {ù}{{\`u}}1
+        {À}{{\`A}}1
+        {È}{{\`E}}1
+        {×}{{$\times$}}1
+        {→}{{$\rightarrow$}}1
+        {↔}{{$\leftrightarrow$}}1
+        {↑}{{$\uparrow$}}1
+        {↓}{{$\downarrow$}}1
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textbf{GeoRuggine (G47)} --- Test e Benchmark}
+\fancyhead[R]{\small Politecnico di Torino --- Programmazione di Sistema}
+\fancyfoot[C]{\thepage}
+\setlength{\headheight}{14pt}
+
+\begin{document}
+
+% ---------------------------------------------------------------------------
+% FRONTESPIZIO
+% ---------------------------------------------------------------------------
+\begin{titlepage}
+    \centering
+    \vspace*{0.5cm}
+    {\scshape\Large Politecnico di Torino\par}
+    \vspace{0.25cm}
+    {\scshape\large Corso di Programmazione di Sistema\par}
+
+    \vspace{1.0cm}
+    
+    \includegraphics[width=5.5cm]{logo.jpeg}
+
+    \vspace{1.2cm}
+    \rule{\linewidth}{0.6mm}\\[0.4cm]
+    {\huge\bfseries GeoRuggine --- Gruppo G47\par}
+    \vspace{0.3cm}
+    {\Large\bfseries Test e Benchmark\par}
+    \vspace{0.2cm}
+    \rule{\linewidth}{0.6mm}
+
+    \vspace{1.4cm}
+
+    % -----------------------------------------------------------------------
+    % 4 AUTORI / CREATORI DEL PROGETTO
+    % -----------------------------------------------------------------------
+    {\large\bfseries Membri del gruppo:\par}
+    \vspace{0.6cm}
+
+    \begin{minipage}[t]{0.45\textwidth}
+        \centering
+        \textbf{Nello Antonio Valentino}\\
+        {\small Matricola: \texttt{s359977}}\\[0.45cm]
+        \textbf{Riccardo Ranazzi}\\
+        {\small Matricola: \texttt{s359331}}
+    \end{minipage}%
+    \hfill
+    \begin{minipage}[t]{0.45\textwidth}
+        \centering
+        \textbf{Matilde Zoccolillo}\\
+        {\small Matricola: \texttt{s355073}}\\[0.45cm]
+        \textbf{Alessio Schiavone}\\
+        {\small Matricola: \texttt{s360107}}
+    \end{minipage}
+
+    \vfill
+    {\large Anno Accademico 2025/2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------------------
+% SEZIONE 1
+% ---------------------------------------------------------------------------
+\section{Strategia di verifica}
+
+Il progetto \textbf{GeoRuggine} include una suite di \textbf{17 test automatici} progettata per verificare la logica di dominio, il protocollo di rete, la persistenza su database SQLite e le interfacce TUI.
+
+\subsection{Organizzazione dei test}
+I test sono suddivisi in due livelli complementari:
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Unit Test (\texttt{src/*.rs}, 13 test)}: inseriti direttamente nei singoli moduli tramite l'attributo \texttt{\#[cfg(test)]}. Permettono di verificare in isolamento le singole componenti (calcolo delle distanze, macchina a stati, parser CSV, protocollo JSON, database SQLite in memoria e rendering grafico su \texttt{TestBackend}). Essendo compilati solo durante l'esecuzione di \texttt{cargo test}, non aumentano la dimensione degli eseguibili di rilascio.
+    \item \textbf{Integration Test (\texttt{tests/system.rs}, 4 test)}: avviano istanze reali di \texttt{RunningServer} e \texttt{RunningClient} collegate tramite socket TCP su loopback (\texttt{127.0.0.1:0}) e database SQLite temporanei su disco, verificando l'interazione completa tra più client e il server.
+\end{enumerate}
+
+Per garantire la massima qualità del codice, i test sono affiancati dal controllo di formattazione e dall'analisi statica:
+\begin{lstlisting}[language=bash]
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+\end{lstlisting}
+
+\subsection{Gestione dei timer nei test }
+Poiché il sistema utilizza intervalli temporali di diversi minuti (invio posizione ogni \textbf{30 s}, timeout di disconnessione a \textbf{90 s}, log CPU ogni \textbf{120 s} e soglia di sosta di \textbf{180 s}), attendere il tempo reale renderebbe i test troppo lenti.
+Grazie all'uso dell'orologio monotono \texttt{tokio::time::Instant}, nei test viene attivato il controllo manuale del tempo (\texttt{tokio::time::pause()}) e l'orologio viene fatto avanzare istantaneamente con \texttt{tokio::time::advance(...)}, verificando i passaggi di stato al secondo esatto in pochi millisecondi.
+
+\subsection{Riepilogo dei test}
+\begin{xltabular}{\textwidth}{l l X}
+\toprule
+\textbf{Modulo} & \textbf{Test} & \textbf{Obiettivo} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Modulo} & \textbf{Test} & \textbf{Obiettivo} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\texttt{src/models.rs} & \texttt{coordinates\_and\_distance} & Validazione coordinate e calcolo distanza di Haversine. \\
+\addlinespace
+\texttt{src/models.rs} & \texttt{stop\_requires\_exactly\_three\_...} & Transizione \texttt{Moving} $\rightarrow$ \texttt{Stopped} a 180 s esatti. \\
+\addlinespace
+\addlinespace
+\texttt{src/protocol.rs} & \texttt{fragmented\_coalesced\_and\_...} & Lettura di messaggi JSON spezzati, uniti o interrotti da timeout. \\
+\addlinespace
+\texttt{src/protocol.rs} & \texttt{rejects\_oversized\_and\_...} & Rifiuto di frame $> 16\text{ KiB}$ o troncati a metà. \\
+\addlinespace
+\texttt{src/scenario.rs} & \texttt{validates\_order\_coordinates\_...} & Validazione file CSV e ricerca binaria della posizione. \\
+\addlinespace
+\texttt{src/scenario.rs} & \texttt{pause\_resume\_and\_finish\_...} & Congelamento del tempo in pausa (\texttt{P}) e fine percorso. \\
+\addlinespace
+\texttt{src/storage.rs} & \texttt{registration\_hashes\_password\_...} & Hashing Argon2id, login e rifiuto utenti duplicati. \\
+\addlinespace
+\texttt{src/analysis.rs} & \texttt{known\_route\_pause\_and\_...} & Calcolo distanza, velocità media, pause e taglio sui bordi. \\
+\addlinespace
+\texttt{src/analysis.rs} & \texttt{no\_bridges\_across\_sessions\_...} & Assenza di segmenti tra sessioni diverse o buchi $> 90\text{ s}$. \\
+\addlinespace
+\texttt{src/analysis.rs} & \texttt{empty\_and\_single\_sample\_...} & Gestione corretta di intervalli senza coppie di campioni. \\
+\addlinespace
+\texttt{src/ui/mod.rs} & \texttt{password\_is\_masked\_and\_...} & Mascheramento password (\texttt{*}) e cancellazione Unicode. \\
+\addlinespace
+\texttt{src/ui/client.rs} & \texttt{login\_vehicle\_and\_messages\_...} & Rendering delle viste Client su terminali normali e ridotti. \\
+\addlinespace
+\texttt{src/ui/server.rs} & \texttt{all\_tabs\_render\_at\_supported\_...} & Rendering delle 4 viste Server su terminali normali e ridotti. \\
+\addlinespace
+\texttt{tests/system.rs} & \texttt{multiple\_clients\_authentication\_...} & Multi-client TCP, sessione singola, chat diretta e broadcast. \\
+\addlinespace
+\texttt{tests/system.rs} & \texttt{stored\_report\_preserves\_pauses\_...} & Persistenza del report su SQLite dopo il riavvio del server. \\
+\addlinespace
+\texttt{tests/system.rs} & \texttt{real\_client\_sends\_every\_thirty\_...} & Invio ogni 30 s anche in pausa e scrittura del log CPU a 120 s. \\
+\addlinespace
+\texttt{tests/system.rs} & \texttt{authenticated\_but\_silent\_client\_...} & Disconnessione automatica dopo 90 s di inattività. \\
+\end{xltabular}
+
+
+\newpage
+
+% ---------------------------------------------------------------------------
+% SEZIONE 2
+% ---------------------------------------------------------------------------
+\section{Esempi di test}
+
+Di seguito sono riportati quattro esempi rappresentativi estratti dal codice sorgente.
+
+\subsection{Esempio 1: macchina a stati e soglia dei 180 secondi (\texttt{src/models.rs})}
+Questo test verifica che un veicolo in movimento rimanga nello stato \texttt{Moving} fino a 179 secondi di coordinate costanti e passi allo stato \texttt{Stopped} esattamente al raggiungimento dei \textbf{180 secondi}, oltre a verificare che un nuovo spostamento azzeri il timer di sosta:
+
+\begin{lstlisting}[language=Rust]
+#[tokio::test(start_paused = true)]
+async fn stop_requires_exactly_three_minutes_and_movement_resets_timer() {
+    let a = Coordinates::new(45.0, 9.0).unwrap();
+    let b = Coordinates::new(45.1, 9.0).unwrap();
+    let mut tracker = MovementTracker::new(a, Instant::now());
+    assert_eq!(tracker.status, VehicleStatus::Stopped);
+
+    // Cambio di coordinate: passaggio immediato a Moving
+    assert_eq!(tracker.observe(b, Instant::now()), VehicleStatus::Moving);
+
+    // Dopo 179 secondi nella stessa coordinata è ancora Moving
+    tokio::time::advance(Duration::from_secs(179)).await;
+    assert_eq!(tracker.observe(b, Instant::now()), VehicleStatus::Moving);
+
+    // Allo scadere dei 180 secondi passa a Stopped
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert_eq!(tracker.observe(b, Instant::now()), VehicleStatus::Stopped);
+}
+\end{lstlisting}
+
+\subsection{Esempio 2: lettura TCP frammentata e interrotta (\texttt{src/protocol.rs})}
+Questo test simula un canale di rete in cui il primo messaggio JSON arriva spezzato a metà e la lettura viene interrotta da un timeout (come accade quando un altro ramo di \texttt{tokio::select!} si completa prima), seguito dal resto del primo messaggio concatenato al secondo:
+
+\begin{lstlisting}[language=Rust]
+#[tokio::test]
+async fn fragmented_coalesced_and_cancelled_reads() {
+    let (mut writer, reader) = tokio::io::duplex(1024);
+    let mut reader = JsonReader::new(reader);
+
+    // Arriva solo l'inizio del primo messaggio e scatta il timeout
+    writer.write_all(b"{\"id\":1,").await.unwrap();
+    assert!(
+        tokio::time::timeout(Duration::from_millis(5), reader.receive::<Request>())
+            .await
+            .is_err()
+    );
+
+    // Arriva il resto del messaggio 1 concatenato al messaggio 2
+    writer
+        .write_all(b"\"command\":{\"type\":\"logout\"}}\n{\"id\":2,\"command\":{\"type\":\"logout\"}}\n")
+        .await
+        .unwrap();
+
+    // Nessun byte è andato perso: entrambi i messaggi vengono ricostruiti
+    assert_eq!(reader.receive::<Request>().await.unwrap().unwrap().id, 1);
+    assert_eq!(reader.receive::<Request>().await.unwrap().unwrap().id, 2);
+}
+\end{lstlisting}
+
+\subsection{Esempio 3: analisi del percorso e ritaglio dell'intervallo (\texttt{src/analysis.rs})}
+Questo test costruisce un tragitto composto da un tratto in movimento ($0\text{--}30\text{ s}$), una pausa a coordinate costanti ($30\text{--}60\text{ s}$) e un secondo tratto in movimento ($60\text{--}90\text{ s}$), chiedendo poi l'analisi sulla finestra ritagliata $[15\text{ s}, 75\text{ s})$:
+
+\begin{lstlisting}[language=Rust]
+#[test]
+fn known_route_pause_and_clipped_boundaries() {
+    let report = Report::calculate(
+        vec![
+            sample(0, 0.0, 1, 1),
+            sample(30, 0.01, 2, 1),
+            sample(60, 0.01, 3, 1),
+            sample(90, 0.02, 4, 1),
+        ],
+        TimeRange::new(at(15), at(75)).unwrap(),
+    );
+    assert_eq!(report.movement_seconds, 30.0);
+    assert_eq!(report.pause_seconds, 30.0);
+    assert_eq!(report.unknown_seconds, 0.0);
+    assert!((report.distance_m - 1111.9508).abs() < 0.1);
+    assert!((report.average_kmh().unwrap() - 133.434).abs() < 0.01);
+}
+\end{lstlisting}
+
+\subsection{Esempio 4: test d'integrazione Client/Server (\texttt{tests/system.rs})}
+Il test \texttt{real\_client\_sends\_every\_thirty\_seconds\_even\_when\_paused\_and\_cpu\_logs\_at\_120} avvia un \texttt{RunningServer} e un \texttt{RunningClient} completi e verifica in sequenza:
+\begin{enumerate}[leftmargin=*]
+    \item che al login venga inviata subito la posizione iniziale (\texttt{Stopped}) e che dopo 30 secondi dall'avvio dello scenario lo stato passi a \texttt{Moving};
+    \item che mettendo in \textbf{pausa} il client (\texttt{ClientAction::Pause}), l'invio periodico continui regolarmente ogni 30 secondi e che dopo 6 invii alla stessa coordinata (\textbf{180 secondi}) il server riporti il veicolo a \texttt{Stopped};
+    \item che superati i \textbf{120 secondi} il server abbia scritto su disco il file \texttt{cpu.jsonl} con le metriche del processo.
+\end{enumerate}
+
+\newpage
+
+% ---------------------------------------------------------------------------
+% SEZIONE 3
+% ---------------------------------------------------------------------------
+\section{Benchmark CPU Server}
+
+Ogni \textbf{120 secondi} il server scrive nel file \texttt{logs/server-cpu.jsonl} una riga JSON contenente l'intervallo di tempo reale trascorso (\texttt{wall\_seconds}), il tempo di CPU totale dall'avvio (\texttt{cpu\_total\_seconds}), il tempo di CPU consumato negli ultimi 2 minuti (\texttt{cpu\_interval\_seconds}), la percentuale di utilizzo su singolo core (\texttt{cpu\_percent\_one\_core}) e il numero di client connessi (\texttt{connected\_clients}).
+
+\subsection{Misure rilevate su Windows 11 (\texttt{x86\_64})}
+La tabella seguente riporta i campioni registrati su piattaforma \textbf{Windows 11} (\texttt{rustc 1.94.0}, compilazione \texttt{--release}) in tre condizioni di carico: server a riposo ($0$ client), server con $1$ client attivo e server con $2$ client attivi:
+
+\begin{center}
+\begin{tabular}{l r r r r r}
+\toprule
+\textbf{Orario UTC} & \textbf{Wall Time (s)} & \textbf{CPU Intervallo (s)} & \textbf{CPU Totale (s)} & \textbf{\% su 1 Core} & \textbf{Client} \\
+\midrule
+\texttt{11:30:58} & $119{,}9967$ & $0{,}031250$ & $0{,}390625$ & $\mathbf{0{,}0260\,\%}$ & $0$ \\
+\texttt{11:32:58} & $120{,}0066$ & $0{,}000000$ & $0{,}390625$ & $\mathbf{0{,}0000\,\%}$ & $0$ \\
+\texttt{11:34:58} & $119{,}9945$ & $0{,}046875$ & $0{,}437500$ & $\mathbf{0{,}0391\,\%}$ & $0$ \\
+\addlinespace
+\texttt{11:52:41} & $120{,}0042$ & $0{,}109375$ & $0{,}109375$ & $\mathbf{0{,}0911\,\%}$ & $1$ \\
+\texttt{11:54:41} & $120{,}0089$ & $0{,}078125$ & $0{,}187500$ & $\mathbf{0{,}0651\,\%}$ & $1$ \\
+\texttt{11:58:41} & $119{,}9970$ & $0{,}031250$ & $0{,}437500$ & $\mathbf{0{,}0260\,\%}$ & $1$ \\
+\addlinespace
+\texttt{12:04:41} & $120{,}0003$ & $0{,}140625$ & $0{,}875000$ & $\mathbf{0{,}1172\,\%}$ & $2$ \\
+\texttt{12:06:41} & $120{,}0075$ & $0{,}109375$ & $0{,}984375$ & $\mathbf{0{,}0911\,\%}$ & $2$ \\
+\texttt{12:08:41} & $120{,}0010$ & $0{,}062500$ & $1{,}046875$ & $\mathbf{0{,}0521\,\%}$ & $2$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Estratto del file di Log (\texttt{logs/server-cpu.jsonl})}
+\begin{lstlisting}
+{"timestamp":"2026-11-06T11:52:41.968873800+00:00","process_id":17844,"wall_seconds":120.0041651,"cpu_total_seconds":0.109375,"cpu_interval_seconds":0.109375,"cpu_percent_one_core":0.09114266984721517,"connected_clients":1}
+{"timestamp":"2026-11-06T11:54:41.977761200+00:00","process_id":17844,"wall_seconds":120.0088868,"cpu_total_seconds":0.1875,"cpu_interval_seconds":0.078125,"cpu_percent_one_core":0.06509934562612742,"connected_clients":1}
+{"timestamp":"2026-11-06T12:04:41.969513800+00:00","process_id":17844,"wall_seconds":120.0002945,"cpu_total_seconds":0.875,"cpu_interval_seconds":0.140625,"cpu_percent_one_core":0.11718721240304958,"connected_clients":2}
+{"timestamp":"2026-11-06T12:06:41.977058700+00:00","process_id":17844,"wall_seconds":120.0075452,"cpu_total_seconds":0.984375,"cpu_interval_seconds":0.109375,"cpu_percent_one_core":0.09114010274747292,"connected_clients":2}
+{"timestamp":"2026-11-06T12:08:41.978107400+00:00","process_id":17844,"wall_seconds":120.001049,"cpu_total_seconds":1.046875,"cpu_interval_seconds":0.0625,"cpu_percent_one_core":0.052082878042174444,"connected_clients":2}
+\end{lstlisting}
+
+\subsection{Analisi dei risultati}
+\begin{itemize}[leftmargin=*]
+    \item \textbf{Precisione dell'intervallo a 120 secondi}: il valore di \texttt{wall\_seconds} oscilla tra $119{,}99\text{ s}$ e $120{,}01\text{ s}$ (scarto inferiore a $10\text{ ms}$), confermando che l'esecuzione delle query SQLite e di Argon2id in \texttt{spawn\_blocking} non rallenta mai i timer di Tokio.
+    \item \textbf{Basso consumo di CPU a regime}: con 2 client connessi che inviano posizioni ogni 30 secondi, il server consuma tra $0{,}06\text{ s}$ e $0{,}14\text{ s}$ di tempo CPU ogni 2 minuti, pari a circa lo \textbf{0,05\%--0,12\% di un singolo core}. Questo risultato è ottenuto grazie all'architettura basata su eventi: la TUI ridisegna il terminale solo quando arriva un aggiornamento sul canale \texttt{watch} o un input da tastiera, evitando cicli di attesa attiva.
+\end{itemize}
+
+
+% ---------------------------------------------------------------------------
+% SEZIONE 4
+% ---------------------------------------------------------------------------
+\section{Dimensioni degli eseguibili e tempi di esecuzione}
+
+Compilando il progetto in modalità \texttt{release} (\texttt{cargo build --locked --release --bins}) con le ottimizzazioni configurate in \texttt{Cargo.toml} (\texttt{opt-level = "s"}, \texttt{lto = "thin"}, \texttt{codegen-units = 1}, \texttt{strip = true}), si ottengono le seguenti dimensioni:
+
+\begin{center}
+\begin{tabular}{l l r r}
+\toprule
+\textbf{Piattaforma / Architettura} & \textbf{Eseguibile} & \textbf{Dimensione (Byte)} & \textbf{Dimensione (MB)} \\
+\midrule
+Windows 11 (x86\_64) & \texttt{server.exe} & 2\,329\,088 B & 2{,}22 MB \\
+Windows 11 (x86\_64) & \texttt{client.exe} & 1\,017\,856 B & 0{,}97 MB \\
+\addlinespace
+macOS Sonoma (ARM64) & \texttt{server} & 2\,530\,096 B & 2{,}41 MB \\
+macOS Sonoma (ARM64) & \texttt{client} & 1\,261\,120 B & 1{,}20 MB \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}[leftmargin=*]
+    \item Il binario del \textbf{client} occupa meno di $1\text{ MB}$ su Windows ($0{,}97\text{ MB}$).
+    \item Il binario del \textbf{server} occupa $2{,}22\text{ MB}$ poiché incorpora al suo interno l'intero motore C di SQLite (\texttt{bundled}) e la libreria crittografica Argon2id.
+    \item L'intera suite dei 13 test unitari e TUI viene eseguita in circa \textbf{1,5 secondi}.
+\end{itemize}
+
+\end{document}

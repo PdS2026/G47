@@ -19,9 +19,9 @@ async fn run() -> Result<()> {
             "--bind" => address = args.next().ok_or("Manca indirizzo dopo --bind")?,
             "--db" => database = args.next().ok_or("Manca percorso dopo --db")?,
             "--cpu-log" => cpu_log = args.next().ok_or("Manca percorso dopo --cpu-log")?,
-            "--help" | "-h" => {
+            "--help" => {
                 println!(
-                    "GeoRuggine server\n\nUso: server [--bind IP:PORTA] [--db FILE] [--cpu-log FILE]\n\nDefault: 127.0.0.1:7878, data/georuggine.db, logs/server-cpu.jsonl\nAvvia la TUI Ratatui. ?: aiuto, Q: uscita. Richiede terminale interattivo."
+                    "GeoRuggine server\n\nUso: server [--bind IP:PORTA] [--db FILE] [--cpu-log FILE]\n\nDefault: 127.0.0.1:7878, data/georuggine.db, logs/server-cpu.jsonl\n?: aiuto, Q: uscita."
                 );
                 return Ok(());
             }

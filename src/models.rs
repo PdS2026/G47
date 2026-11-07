@@ -16,6 +16,11 @@ pub struct Coordinates {
 }
 
 impl Coordinates {
+    /// Costruisce una nuova istanza di `Coordinates` verificandone subito la validità geografica.
+    ///
+    /// # Ritorna
+    /// - `Ok(Coordinates)` se latitudine e longitudine sono valide.
+    /// - `Err(String)` con il messaggio di errore se i valori sono fuori intervallo o non finiti.
     pub fn new(latitude: f64, longitude: f64) -> Result<Self, String> {
         let point = Self {
             latitude,
@@ -25,6 +30,12 @@ impl Coordinates {
         Ok(point)
     }
 
+    /// Verifica che latitudine e longitudine siano numeri finiti (non `NaN` o infiniti)
+    /// e rientrino rispettivamente negli intervalli `[-90.0, 90.0]` e `[-180.0, 180.0]`.
+    ///
+    /// # Ritorna
+    /// - `Ok(())` se le coordinate rispettano i vincoli geografici.
+    /// - `Err(String)` se almeno una coordinata non è valida.
     pub fn validate(self) -> Result<(), String> {
         if !self.latitude.is_finite()
             || !(-90.0..=90.0).contains(&self.latitude)
@@ -38,7 +49,11 @@ impl Coordinates {
         Ok(())
     }
 
-    /// Great-circle distance on a sphere, adequate for simulated routes.
+    /// Calcola la distanza sulla sfera terrestre
+    /// tra la coordinata corrente (`self`) e un'altra coordinata (`other`) tramite la formula di Haversine.
+    ///
+    /// # Ritorna
+    /// - `f64`: la distanza espressa in metri.
     pub fn distance_m(self, other: Self) -> f64 {
         let lat_delta = (other.latitude - self.latitude).to_radians();
         let lon_delta = (other.longitude - self.longitude).to_radians();
@@ -49,6 +64,11 @@ impl Coordinates {
         6_371_008.8 * 2.0 * a.clamp(0.0, 1.0).sqrt().asin()
     }
 
+    /// Calcola la posizione geografica intermedia tra `self` e `other`
+    /// alla frazione temporale `fraction` (`0.0..=1.0`), gestendo l'attraversamento dell'antimeridiano (±180°).
+    ///
+    /// # Ritorna
+    /// - `Coordinates`: la nuova coordinata interpolata.
     pub fn interpolate(self, other: Self, fraction: f64) -> Self {
         let longitude_delta = (other.longitude - self.longitude + 180.0).rem_euclid(360.0) - 180.0;
         Self {
@@ -60,6 +80,10 @@ impl Coordinates {
 }
 
 impl fmt::Display for Coordinates {
+    /// Formatta le coordinate come stringa leggibile con 6 cifre decimali (`"latitudine, longitudine"`).
+    ///
+    /// # Ritorna
+    /// - `fmt::Result`: l'esito dell'operazione di scrittura sul formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{:.6}, {:.6}", self.latitude, self.longitude)
     }
@@ -74,6 +98,10 @@ pub enum VehicleStatus {
 }
 
 impl fmt::Display for VehicleStatus {
+    /// Converte lo stato del veicolo nella corrispondente etichetta in italiano per la TUI.
+    ///
+    /// # Ritorna
+    /// - `fmt::Result`: l'esito della scrittura della stringa (`"Sconnesso"`, `"Fermo"` o `"In movimento"`).
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Disconnected => "Sconnesso",
@@ -90,6 +118,10 @@ pub struct MovementTracker {
 }
 
 impl MovementTracker {
+    /// Inizializza il tracciatore di movimento con la prima posizione nota e lo stato `Stopped`.
+    ///
+    /// # Ritorna
+    /// - `MovementTracker`: la nuova istanza inizializzata all'istante `now`.
     pub fn new(position: Coordinates, now: Instant) -> Self {
         Self {
             position,
@@ -98,6 +130,11 @@ impl MovementTracker {
         }
     }
 
+    /// Registra un nuovo campione di posizione e aggiorna la macchina a stati del veicolo:
+    /// passa a `Moving` se la coordinata cambia, oppure a `Stopped` se resta invariata per almeno `STOP_AFTER` (180 s).
+    ///
+    /// # Ritorna
+    /// - `VehicleStatus`: lo stato aggiornato del veicolo (`Moving` o `Stopped`).
     pub fn observe(&mut self, position: Coordinates, now: Instant) -> VehicleStatus {
         if position != self.position {
             self.status = VehicleStatus::Moving;
@@ -128,6 +165,12 @@ pub struct PositionSample {
     pub position: Coordinates,
 }
 
+/// Controlla che lo username abbia una lunghezza compresa tra 3 e 32 byte e contenga
+/// esclusivamente caratteri ASCII alfanumerici, `_` oppure `-`.
+///
+/// # Ritorna
+/// - `Ok(())` se lo username è valido.
+/// - `Err(String)` con la descrizione del formato richiesto se non è valido.
 pub fn validate_username(username: &str) -> Result<(), String> {
     if !(3..=32).contains(&username.len())
         || !username
@@ -139,6 +182,11 @@ pub fn validate_username(username: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Controlla che la password abbia una lunghezza compresa tra 8 e 128 caratteri Unicode.
+///
+/// # Ritorna
+/// - `Ok(())` se la lunghezza della password è valida.
+/// - `Err(String)` se la password è troppo corta (< 8) o troppo lunga (> 128).
 pub fn validate_password(password: &str) -> Result<(), String> {
     if !(8..=128).contains(&password.chars().count()) {
         return Err("Password: da 8 a 128 caratteri".into());
@@ -146,6 +194,12 @@ pub fn validate_password(password: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Controlla che il messaggio non sia vuoto (al netto degli spazi), non superi `MAX_MESSAGE_CHARS` (1000)
+/// e non contenga caratteri di controllo.
+///
+/// # Ritorna
+/// - `Ok(())` se il messaggio è valido.
+/// - `Err(String)` se il messaggio è vuoto, troppo lungo o contiene caratteri di controllo.
 pub fn validate_message(message: &str) -> Result<(), String> {
     if message.trim().is_empty()
         || message.chars().count() > MAX_MESSAGE_CHARS
